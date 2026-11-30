@@ -37,19 +37,19 @@
     "@react-three/fiber": "^9.8.2",
     "@react-three/rapier": "^2.2.0",
     "next": "^16.4.6",
-    "posthog-js": "1.453.0",
+    "posthog-js": "1.455.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "fast-check": "4.11.0",
-    "lefthook": "^2.2.2",
+    "lefthook": "^2.2.4",
     "playwright-core": "^1.65.1",
     "typescript": "^7.0.2"
   }
