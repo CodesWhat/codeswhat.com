@@ -10,7 +10,7 @@ import { projectPageJsonLd, serializeJsonLd } from "@/lib/project-schema";
 import { SCREENSHOTS } from "@/lib/screenshots";
 import { BASE_URL, SITE_CONFIG } from "@/lib/site-config";
 import { SPECIMEN_EXAMPLES } from "@/lib/specimen-examples";
-import { bySlug, SPECIMENS } from "@/lib/specimens";
+import { bySlug, helpFor, SPECIMENS } from "@/lib/specimens";
 import { SYSTEMA } from "@/lib/support";
 
 export const dynamicParams = false;
@@ -55,6 +55,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
   if (!s) notFound();
   const example = SPECIMEN_EXAMPLES[s.slug];
   const shot = SCREENSHOTS[s.slug];
+  const help = helpFor(s);
   const i = SPECIMENS.findIndex((x) => x.slug === s.slug);
   const prev = SPECIMENS[(i + SPECIMENS.length - 1) % SPECIMENS.length];
   const next = SPECIMENS[(i + 1) % SPECIMENS.length];
@@ -193,6 +194,13 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
                 <dd>{s.runsOn}</dd>
               </div>
             ) : null}
+            <div>
+              <dt>Help</dt>
+              <dd>
+                {help.note ? `${help.note} ` : null}
+                <a href={help.href}>{help.label}</a>
+              </dd>
+            </div>
             {example ? (
               <div>
                 <dt>Specimen in use</dt>
