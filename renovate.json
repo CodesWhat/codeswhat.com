@@ -1,0 +1,58 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["local>CodesWhat/.github:renovate-config"],
+  "description": [
+    "Dependency PRs target dev. main only moves through a dev promotion PR.",
+    "The CI image, the Biome pins and the packages they follow move in one PR, because test/workflow.test.mjs and Qlty need them to match."
+  ],
+  "baseBranchPatterns": ["dev"],
+  "rebaseWhen": "conflicted",
+  "prConcurrentLimit": 2,
+  "prHourlyLimit": 1,
+  "vulnerabilityAlerts": { "dependencyDashboardApproval": false },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Biome schema URL in frontend/biome.json",
+      "managerFilePatterns": ["/^frontend/biome\\.json$/"],
+      "matchStrings": ["https://biomejs\\.dev/schemas/(?<currentValue>[^/\"]+)/schema\\.json"],
+      "datasourceTemplate": "npm",
+      "depNameTemplate": "@biomejs/biome"
+    },
+    {
+      "customType": "regex",
+      "description": "Biome plugin version in the Qlty config",
+      "managerFilePatterns": ["/^\\.qlty/qlty\\.toml$/"],
+      "matchStrings": ["name = \"biome\"\\s+prefix = \"frontend\"\\s+version = \"(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "npm",
+      "depNameTemplate": "@biomejs/biome"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Biome's package, schema URL and Qlty pin have to match.",
+      "matchDepNames": ["@biomejs/biome"],
+      "groupName": "biome",
+      "groupSlug": "biome"
+    },
+    {
+      "description": "playwright-core and the CI image have to match. The image registry gives no release dates, so the image would arrive before the package clears the 14-day hold. Approve this one on the dashboard once both are offered.",
+      "matchPackageNames": ["playwright-core", "mcr.microsoft.com/playwright"],
+      "groupName": "playwright",
+      "groupSlug": "playwright",
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "posthog-js releases most days and test/posthog-source.test.mjs pins the version whose changelog was checked for privacy changes. Keep it out of the group and approve it when someone will read the changelog.",
+      "matchPackageNames": ["posthog-js"],
+      "groupName": null,
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Queue majors on the dashboard until someone picks them.",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}
