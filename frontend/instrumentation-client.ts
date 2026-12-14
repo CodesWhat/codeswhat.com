@@ -54,7 +54,23 @@ function captureClientError(errorKind: "error" | "unhandled_rejection", cause: u
   });
 }
 
-async function startPostHog(config: NonNullable<typeof posthogConfig>) {
+// PostHog reads campaign labels from the address when it starts, and by then the visitor may
+// have moved on from the page they landed on. Only these three are kept, and sanitizeEvent
+// still decides whether their values can be sent.
+function landingCampaign() {
+  const query = new URLSearchParams(window.location.search);
+  return Object.fromEntries(
+    ["utm_source", "utm_medium", "utm_campaign"].flatMap((label) => {
+      const value = query.get(label);
+      return value ? [[label, value]] : [];
+    }),
+  );
+}
+
+async function startPostHog(
+  config: NonNullable<typeof posthogConfig>,
+  campaign: Record<string, string>,
+) {
   // Checked again because the visitor can opt out while the page is still loading.
   if (browserRequestsNoTracking(window.navigator, window)) return closeQueue();
   const [{ default: posthog }, { AnalyticsExtensions }] = await Promise.all([
@@ -113,13 +129,15 @@ async function startPostHog(config: NonNullable<typeof posthogConfig>) {
         ? null
         : (sanitizeEvent(event) as typeof event | null),
   });
+  posthog.register(campaign);
   connect(posthog);
 }
 
 if (typeof window !== "undefined" && posthogConfig && !trackingOptedOut) {
   openQueue();
   // A blocked or failed download only costs the stats.
-  const start = () => startPostHog(posthogConfig).catch(closeQueue);
+  const campaign = landingCampaign();
+  const start = () => startPostHog(posthogConfig, campaign).catch(closeQueue);
   if (document.readyState === "complete") start();
   else window.addEventListener("load", start, { once: true });
 

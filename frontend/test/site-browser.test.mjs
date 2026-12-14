@@ -1413,6 +1413,49 @@ test("PostHog sends a sanitized pageview with no query string or raw URL", {
   );
 });
 
+test("a visitor who moves on before PostHog loads keeps their campaign and the right pages", {
+  timeout: 30_000,
+}, async (t) => {
+  const { page, events } = await posthogPage(t);
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  let heldFiles = 0;
+  await page.route(`${baseUrl}/_next/**/*.js`, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes("web-vitals")) {
+      heldFiles += 1;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  await page.goto(`${baseUrl}/?utm_source=github&secret=abc123`, { waitUntil: "load" });
+  await waitUntil(() => heldFiles > 0, "the SDK to be requested");
+  await page.evaluate(() => {
+    const github = document.querySelector('header a[href^="https://github.com/"]');
+    github.addEventListener("click", (event) => event.preventDefault());
+    github.click();
+  });
+  const href = await page.locator('main a[href^="/projects/"]').first().getAttribute("href");
+  await page.locator(`main a[href="${href}"]`).first().click();
+  await page.waitForURL(`${baseUrl}${href}`);
+  release();
+
+  await waitUntil(() => events.length >= 3, "the held events");
+  assert.deepEqual(
+    events
+      .slice(0, 3)
+      .map(({ event, properties }) => [event, properties.path, properties.utm_source]),
+    [
+      ["$pageview", "/", "github"],
+      ["cta activated", "/", "github"],
+      ["$pageview", href, "github"],
+    ],
+  );
+  assert.doesNotMatch(JSON.stringify(events), /secret=|abc123/);
+});
+
 test("PostHog sends the destination path on client navigation and on Back", {
   timeout: 30_000,
 }, async (t) => {

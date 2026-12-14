@@ -37,6 +37,8 @@ export function closeQueue() {
 export function capture(event: string, properties: Record<string, string>) {
   if (client) client.capture(event, properties);
   else if (queue && queue.length < MAX_QUEUED) {
-    queue.push({ event, properties, timestamp: new Date() });
+    // The visitor may be on another page by the time this is sent, so keep the one it's from.
+    const path = window.location.pathname;
+    queue.push({ event, properties: { path, ...properties }, timestamp: new Date() });
   }
 }

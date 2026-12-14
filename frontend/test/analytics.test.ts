@@ -8,13 +8,18 @@ async function fresh() {
   const analytics: typeof import("../lib/analytics.ts") = await import(
     `../lib/analytics.ts?copy=${copies}`
   );
-  const sent: { event: string; timestamp?: Date }[] = [];
+  const sent: { event: string; properties: Record<string, string>; timestamp?: Date }[] = [];
   const client = {
-    capture: (event: string, _: Record<string, string>, options?: { timestamp: Date }) =>
-      sent.push({ event, timestamp: options?.timestamp }),
+    capture: (event: string, properties: Record<string, string>, options?: { timestamp: Date }) =>
+      sent.push({ event, properties, timestamp: options?.timestamp }),
   };
   return { ...analytics, client, sent };
 }
+
+const visit = (pathname: string) => {
+  (globalThis as { window?: unknown }).window = { location: { pathname } };
+};
+visit("/");
 
 test("nothing is held until the queue opens", async () => {
   const { capture, connect, client, sent } = await fresh();
@@ -55,4 +60,18 @@ test("the queue stops at 50 events", async () => {
   connect(client);
   assert.equal(sent.length, 50);
   assert.equal(sent[49].event, "event 49");
+});
+
+test("a held event keeps the page it happened on, unless it names one", async () => {
+  const { capture, connect, openQueue, client, sent } = await fresh();
+  openQueue();
+  visit("/support");
+  capture("cta activated", { cta_id: "sponsors_github" });
+  capture("$pageview", { path: "/projects/drydock" });
+  visit("/");
+  connect(client);
+  assert.deepEqual(
+    sent.map(({ properties }) => properties),
+    [{ path: "/support", cta_id: "sponsors_github" }, { path: "/projects/drydock" }],
+  );
 });
