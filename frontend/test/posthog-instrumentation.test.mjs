@@ -31,14 +31,20 @@ let loads = 0;
 // Each call evaluates a fresh copy of the module against a fake window.
 async function load({ href, navigator = {} }) {
   const captures = [];
+  const listeners = {};
+  let options;
   globalThis.__posthogMock = {
-    init() {},
+    init: (_projectKey, initOptions) => {
+      options = initOptions;
+    },
     capture: (event, properties) => captures.push({ event, properties }),
   };
   globalThis.window = {
     location: new URL(href),
     navigator,
-    addEventListener() {},
+    addEventListener: (type, listener) => {
+      listeners[type] = listener;
+    },
   };
   process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = "phc_testproject123";
   process.env.NEXT_PUBLIC_POSTHOG_HOST = "https://e.codeswhat.com";
@@ -46,7 +52,7 @@ async function load({ href, navigator = {} }) {
   loads += 1;
   const mod = await import(`../instrumentation-client.ts?case=${loads}`);
   const initial = captures.splice(0);
-  return { mod, captures, initial };
+  return { mod, captures, initial, listeners, options };
 }
 
 const pageviews = (captures) =>
@@ -114,4 +120,81 @@ test("a GPC context captures nothing, including the initial view", async () => {
   mod.onRouterTransitionStart("https://codeswhat.com/support", "traverse");
   assert.deepEqual(initial, []);
   assert.deepEqual(captures, []);
+});
+
+test("an uncaught error sends only its kind, an allowlisted name and the route", async () => {
+  const { captures, listeners } = await load({ href: "https://codeswhat.com/support?email=a@b.c" });
+  const secret = new TypeError("reader@example.com failed at https://codeswhat.com/?key=1");
+  listeners.error({ error: secret, message: secret.message, filename: "https://x.example/a.js" });
+  assert.deepEqual(captures, [
+    {
+      event: "client error",
+      properties: { error_kind: "error", error_name: "TypeError", path: "/support" },
+    },
+  ]);
+});
+
+test("an unhandled rejection is labelled as one, and an unknown reason is other", async () => {
+  const { captures, listeners } = await load({ href: "https://codeswhat.com/not-listed" });
+  listeners.unhandledrejection({ reason: "reader@example.com" });
+  listeners.unhandledrejection({
+    reason: Object.assign(new Error("x"), { name: "MyPrivateError" }),
+  });
+  const expected = { error_kind: "unhandled_rejection", error_name: "other", path: "/_other" };
+  assert.deepEqual(
+    captures.map((c) => c.properties),
+    [expected, expected],
+  );
+});
+
+test("one page load reports at most five errors, counting both kinds", async () => {
+  const { captures, listeners } = await load({ href: "https://codeswhat.com/" });
+  for (let i = 0; i < 4; i += 1) {
+    listeners.error({ error: new Error("x") });
+    listeners.unhandledrejection({ reason: new Error("x") });
+  }
+  assert.equal(captures.length, 5);
+});
+
+test("before_send strips an event, and drops it once the visitor opts out mid-visit", async () => {
+  const navigator = {};
+  const { options } = await load({ href: "https://codeswhat.com/", navigator });
+  const event = () => ({
+    event: "$pageview",
+    properties: {
+      // What posthog-js attaches to every cookieless event.
+      token: "phc_testproject123",
+      $cookieless_mode: true,
+      $process_person_profile: false,
+      $raw_user_agent: "Mozilla/5.0",
+      $host: "codeswhat.com",
+      path: "/support",
+      $ip: "192.0.2.1",
+      email: "reader@example.com",
+    },
+  });
+  const sent = options.before_send(event());
+  assert.equal(sent.event, "$pageview");
+  assert.equal(sent.properties.path, "/support");
+  assert.equal("email" in sent.properties, false);
+  assert.equal("$ip" in sent.properties, false);
+  assert.equal(options.before_send({ ...event(), event: "unknown event" }), null);
+
+  navigator.globalPrivacyControl = true;
+  assert.equal(options.before_send(event()), null);
+});
+
+test("a visitor who opted out gets no SDK and no error listeners", async () => {
+  const { options, listeners } = await load({
+    href: "https://codeswhat.com/",
+    navigator: { globalPrivacyControl: true },
+  });
+  assert.equal(options, undefined);
+  assert.deepEqual(listeners, {});
+});
+
+test("a destination that can't be parsed is recorded as /_other", async () => {
+  const { mod, captures } = await load({ href: "https://codeswhat.com/" });
+  mod.onRouterTransitionStart("https://[", "push");
+  assert.deepEqual(pageviews(captures), ["/_other"]);
 });
