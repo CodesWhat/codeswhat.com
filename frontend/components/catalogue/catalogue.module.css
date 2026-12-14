@@ -926,6 +926,19 @@
   content: "/";
   margin-right: 10px;
 }
+.shot {
+  padding: 64px 0;
+  border-bottom: 1px solid var(--ink);
+}
+.shot img {
+  display: block;
+  width: 100%;
+  max-width: 1000px;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+}
 .notesSection {
   padding: 64px 0;
   border-bottom: 1px solid var(--ink);

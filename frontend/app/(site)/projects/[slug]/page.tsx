@@ -7,6 +7,7 @@ import { SupportLink } from "@/components/catalogue/SupportLink";
 import { TrackedCtaLink } from "@/components/catalogue/TrackedCtaLink";
 import { projectDescription, projectTitle } from "@/lib/project-meta";
 import { projectPageJsonLd, serializeJsonLd } from "@/lib/project-schema";
+import { SCREENSHOTS } from "@/lib/screenshots";
 import { BASE_URL, SITE_CONFIG } from "@/lib/site-config";
 import { SPECIMEN_EXAMPLES } from "@/lib/specimen-examples";
 import { bySlug, SPECIMENS } from "@/lib/specimens";
@@ -53,6 +54,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
   const s = bySlug((await params).slug);
   if (!s) notFound();
   const example = SPECIMEN_EXAMPLES[s.slug];
+  const shot = SCREENSHOTS[s.slug];
   const i = SPECIMENS.findIndex((x) => x.slug === s.slug);
   const prev = SPECIMENS[(i + SPECIMENS.length - 1) % SPECIMENS.length];
   const next = SPECIMENS[(i + 1) % SPECIMENS.length];
@@ -138,6 +140,23 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
             ) : null}
           </div>
         </section>
+
+        {shot ? (
+          <div className={styles.shot}>
+            {/* biome-ignore lint/performance/noImgElement: the files are already WebP at both sizes we serve */}
+            <img
+              src={`/shots/${s.slug}-1600.webp`}
+              srcSet={`/shots/${s.slug}-800.webp 800w, /shots/${s.slug}-1600.webp 1600w`}
+              // Phones get 60vw, not 100vw, so a 3x screen takes the 800px file. That's still 2x.
+              sizes="(min-width: 1080px) 1000px, (max-width: 600px) 60vw, 100vw"
+              width={1600}
+              height={shot.height}
+              alt={shot.alt}
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+        ) : null}
 
         <section className={styles.notesSection} aria-labelledby="notes-title">
           <header>

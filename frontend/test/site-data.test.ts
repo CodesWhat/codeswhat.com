@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
+import { SCREENSHOTS } from "../lib/screenshots.ts";
 import { SPECIMEN_EXAMPLES } from "../lib/specimen-examples.ts";
 import { companies, people } from "../lib/supporters.ts";
 import { THEME_INIT_SCRIPT } from "../lib/theme-init-script.ts";
@@ -61,6 +62,33 @@ test("every project example belongs to a project page and links to a pinned sour
       /^https:\/\/github\.com\/CodesWhat\/[\w.-]+\/blob\/[0-9a-f]{40}\/\S+#L\d+(?:-L\d+)?$/,
       slug,
     );
+  }
+});
+
+// Reads the size from a WebP header: VP8X (extended), VP8L (lossless) or VP8 (lossy).
+function webpSize(path: string) {
+  const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+  assert.equal(bytes.toString("latin1", 8, 12), "WEBP", path);
+  const chunk = bytes.toString("latin1", 12, 16);
+  if (chunk === "VP8X") return [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1];
+  if (chunk === "VP8L") {
+    const bits = bytes.readUInt32LE(21);
+    return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1];
+  }
+  assert.equal(chunk, "VP8 ", path);
+  return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
+}
+
+test("every screenshot belongs to a project page and both files match the size the page reserves", () => {
+  const entries = Object.entries(SCREENSHOTS);
+  assert.ok(entries.length > 0);
+  for (const [slug, shot] of entries) {
+    assert.ok((PROJECT_SLUGS as readonly string[]).includes(slug), slug);
+    assert.ok(shot?.alt.trim(), slug);
+    assert.deepEqual(webpSize(`/shots/${slug}-1600.webp`), [1600, shot?.height], slug);
+    const [width, height] = webpSize(`/shots/${slug}-800.webp`);
+    assert.equal(width, 800, slug);
+    assert.ok(Math.abs(height - (shot?.height ?? 0) / 2) <= 1, slug);
   }
 });
 
