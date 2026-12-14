@@ -18,7 +18,7 @@ import {
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
 import { buildSecurityTxt } from "../lib/security-txt.ts";
 import { BASE_URL, PROJECTS, SITE_CONFIG } from "../lib/site-config.ts";
-import { SPECIMENS } from "../lib/specimens.ts";
+import { helpFor, SPECIMENS } from "../lib/specimens.ts";
 import {
   GITHUB_SPONSORS_URL,
   SYSTEMA,
@@ -360,6 +360,19 @@ test("supportLinksFrom says why it dropped each input", () => {
 
 test("the GitHub Sponsors URL points at the CodesWhat org", () => {
   assert.equal(GITHUB_SPONSORS_URL, "https://github.com/sponsors/CodesWhat");
+});
+
+test("every project says where to take a bug, and a retired one says there are no more fixes", () => {
+  for (const s of SPECIMENS) {
+    const help = helpFor(s);
+    const expected = !s.repo
+      ? "mailto:hello@codeswhat.com"
+      : s.slug === "careerrat"
+        ? "https://github.com/CodesWhat/careerrat/releases/latest"
+        : `${s.repo}/issues`;
+    assert.equal(help.href, expected, s.slug);
+    assert.equal(/any more fixes/.test(help.note ?? ""), s.slug === "careerrat", s.slug);
+  }
 });
 
 test("search engines are told when a project is coming soon or no longer updated", () => {
