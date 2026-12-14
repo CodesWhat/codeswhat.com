@@ -32,7 +32,13 @@ let loads = 0;
 
 // Each call evaluates a fresh copy of the module against a fake window.
 // With `sdk: false` it stops before the page's load event, so the SDK isn't there yet.
-async function load({ href, navigator = {}, sdk = true }) {
+async function load({
+  href,
+  navigator = {},
+  sdk = true,
+  ready = "loading",
+  projectKey = "phc_testproject123",
+}) {
   const captures = [];
   const timestamps = [];
   const listeners = {};
@@ -53,8 +59,8 @@ async function load({ href, navigator = {}, sdk = true }) {
       listeners[type] = listener;
     },
   };
-  globalThis.document = { readyState: "loading" };
-  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = "phc_testproject123";
+  globalThis.document = { readyState: ready };
+  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = projectKey;
   process.env.NEXT_PUBLIC_POSTHOG_HOST = "https://e.codeswhat.com";
   process.env.NEXT_PUBLIC_POSTHOG_UI_HOST = "https://us.posthog.com";
   loads += 1;
@@ -256,4 +262,70 @@ test("an SDK that fails to start is swallowed and nothing is held", async () => 
   await finishLoading();
   mod.onRouterTransitionStart("/support", "push");
   assert.deepEqual(captures, []);
+});
+
+test("the SDK starts with exactly the reviewed privacy settings", async () => {
+  const { options } = await load({ href: "https://codeswhat.com/" });
+  const { before_send, __extensionClasses, ...settings } = options;
+  assert.equal(typeof before_send, "function");
+  assert.deepEqual(Object.keys(__extensionClasses), ["webVitalsAutocapture"]);
+  // Changing one of these changes what visitors' browsers send, so it has to be changed here too.
+  assert.deepEqual(settings, {
+    api_host: "https://e.codeswhat.com",
+    ui_host: "https://us.posthog.com",
+    capture_pageview: false,
+    capture_pageleave: true,
+    autocapture: false,
+    rageclick: false,
+    disable_session_recording: true,
+    capture_heatmaps: false,
+    capture_dead_clicks: false,
+    capture_exceptions: false,
+    disable_surveys: true,
+    disable_surveys_automatic_display: true,
+    disable_product_tours: true,
+    disable_web_experiments: true,
+    advanced_disable_flags: true,
+    person_profiles: "never",
+    cookieless_mode: "always",
+    persistence: "memory",
+    disable_persistence: true,
+    respect_dnt: true,
+    save_referrer: true,
+    save_campaign_params: true,
+    mask_personal_data_properties: true,
+    disable_capture_url_hashes: true,
+    disable_scroll_properties: true,
+    mask_all_element_attributes: true,
+    mask_all_text: true,
+    capture_performance: {
+      network_timing: false,
+      web_vitals: true,
+      web_vitals_allowed_metrics: ["CLS", "FCP", "INP", "LCP"],
+      web_vitals_attribution: false,
+    },
+  });
+});
+
+test("a page that has already loaded starts the SDK without waiting for the load event", async () => {
+  const { captures, initial, listeners } = await load({
+    href: "https://codeswhat.com/support",
+    ready: "complete",
+  });
+  assert.equal(listeners.load, undefined);
+  for (let i = 0; i < 100 && initial.length + captures.length === 0; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.deepEqual(pageviews([...initial, ...captures]), ["/support"]);
+});
+
+test("without PostHog settings nothing is listened for, started or captured", async () => {
+  const { mod, captures, initial, listeners, options } = await load({
+    href: "https://codeswhat.com/",
+    projectKey: "",
+  });
+  mod.onRouterTransitionStart("/support", "push");
+  assert.equal(options, undefined);
+  assert.deepEqual(listeners, {});
+  assert.deepEqual([...initial, ...captures], []);
 });
