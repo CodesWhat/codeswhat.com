@@ -80,9 +80,14 @@ export const GITHUB_SPONSORS_URL = "https://github.com/sponsors/CodesWhat";
 
 const STRIPE_HOSTS = new Set(["buy.stripe.com", "donate.stripe.com"]);
 
-/** True only for an https Stripe Payment Link with a real path, no credentials and no explicit port. */
+/**
+ * True only for an https Stripe Payment Link with a real path, no credentials and no explicit port.
+ * The raw string is what gets rendered as an href, so it has to start with "https://" (any case):
+ * "https:/buy.stripe.com/x" parses as a URL but a browser resolves it against our own site.
+ */
 export function validLink(value: unknown): value is string {
   if (typeof value !== "string") return false;
+  if (!/^https:\/\//i.test(value)) return false;
   let url: URL;
   try {
     url = new URL(value);

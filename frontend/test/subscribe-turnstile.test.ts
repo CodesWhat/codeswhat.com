@@ -82,6 +82,11 @@ function subscribe(body: unknown, headers: Record<string, string> = {}) {
 }
 
 const good = { email: "someone@example.com", turnstileResponse: "XXXX.DUMMY.TOKEN.XXXX" };
+const DUPLICATE_BODY = {
+  message:
+    "That address has signed up before, so we won't send another email. Check your inbox and spam for the first one, or write to hello@codeswhat.com.",
+  duplicate: true,
+};
 const siteverifyCalls = () => calls.filter((c) => c.url === SITEVERIFY);
 const octopusCalls = () => calls.filter((c) => c.url.startsWith("https://api.emailoctopus.com/"));
 
@@ -287,12 +292,12 @@ test("a 409 and an already-exists title both read as success", async (t) => {
   octopusReply = async () => json({ title: "Conflict" }, 409);
   const conflict = await subscribe(good);
   assert.equal(conflict.status, 200);
-  assert.equal(typeof (await conflict.json()).message, "string");
+  assert.deepEqual(await conflict.json(), DUPLICATE_BODY);
 
   octopusReply = async () => json({ title: "Contact already exists" }, 400);
   const titled = await subscribe(good);
   assert.equal(titled.status, 200);
-  assert.equal(typeof (await titled.json()).message, "string");
+  assert.deepEqual(await titled.json(), DUPLICATE_BODY);
 });
 
 test("provider failures map to a sanitized 503 or 502", async (t) => {
@@ -568,9 +573,7 @@ test("success and duplicate responses carry their messages", async (t) => {
   octopusReply = async () => json({ title: "Conflict" }, 409);
   const duplicate = await subscribe(good);
   assert.equal(duplicate.status, 200);
-  assert.deepEqual(await duplicate.json(), {
-    message: "Hey, you're already on the list! 🎉 No FOMO here.",
-  });
+  assert.deepEqual(await duplicate.json(), DUPLICATE_BODY);
 });
 
 test("a different Origin is cross-site and the matching one is not", async () => {

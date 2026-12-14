@@ -24,6 +24,9 @@ const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?
 // Long enough for an interactive challenge, including with assistive tech.
 const CHALLENGE_WAIT_MS = 120_000;
 const SCRIPT_DEADLINE_MS = 15_000;
+// One deadline for the POST and its body. The server can spend about 3s on Turnstile
+// and 5s on EmailOctopus, so this leaves room for a slow but healthy response.
+const SUBMIT_DEADLINE_MS = 15_000;
 
 type TurnstileApi = {
   render: (container: HTMLElement, options: Record<string, unknown>) => string;
@@ -79,6 +82,8 @@ export function EmailSignupForm() {
   const [honeypot, setHoneypot] = useState(""); // Bot trap
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState("");
+  // The address was already on the list: finished like a signup, but no email is coming.
+  const [duplicate, setDuplicate] = useState(false);
   // Until hydration there is no submit handler, so a native submit would navigate.
   const [hydrated, setHydrated] = useState(false);
 
@@ -233,19 +238,33 @@ export function EmailSignupForm() {
       return;
     }
 
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), SUBMIT_DEADLINE_MS);
     try {
       const response = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: trimmedEmail, turnstileResponse }),
+        signal: controller.signal,
       });
-      const data = await response.json().catch(() => ({}));
+      // Read as text so a stalled body rejects into the catch below; only a
+      // malformed body is tolerated.
+      const raw = await response.text();
+      let data: { error?: unknown; duplicate?: unknown; message?: unknown } = {};
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed !== null && typeof parsed === "object") data = parsed;
+      } catch {}
       resetChallenge(); // the response was spent either way
 
       if (response.ok) {
         posthog.capture("newsletter submitted", { result: "success" });
+        const already = data.duplicate === true && typeof data.message === "string";
         setStatus("success");
-        setMessage("Thanks. Check your inbox to find out what's next.");
+        setDuplicate(already);
+        setMessage(
+          already ? String(data.message) : "Thanks. Check your inbox to find out what's next.",
+        );
         setEmail("");
       } else {
         posthog.capture("newsletter submitted", {
@@ -257,7 +276,13 @@ export function EmailSignupForm() {
     } catch {
       resetChallenge();
       posthog.capture("newsletter submitted", { result: "error", error_class: "network" });
-      fail("Network error. Check your connection and try again.");
+      fail(
+        controller.signal.aborted
+          ? "That took too long. Please try again."
+          : "Network error. Check your connection and try again.",
+      );
+    } finally {
+      clearTimeout(deadline);
     }
   };
 
@@ -310,7 +335,9 @@ export function EmailSignupForm() {
           {status === "loading"
             ? "Subscribing..."
             : status === "success"
-              ? "Subscribed"
+              ? duplicate
+                ? "Already signed up"
+                : "Subscribed"
               : "Notify me"}
         </button>
       </div>
