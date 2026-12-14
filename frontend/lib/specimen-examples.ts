@@ -18,9 +18,9 @@ export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
   },
   portwing: {
     excerpt:
-      "services:\n  portwing:\n    image: ghcr.io/codeswhat/portwing:1.0.1\n    restart: unless-stopped\n    read_only: true",
+      "    read_only: true\n    cap_drop:\n      - ALL\n    security_opt:\n      - no-new-privileges:true",
     sourceUrl:
-      "https://github.com/CodesWhat/portwing/blob/0493eae9a70b7c2cc1babecb662e940e32d66dff/README.md#L217-L221",
+      "https://github.com/CodesWhat/portwing/blob/c05741299e06c4e7836e0ca2b9b3fa41ba46bb85/README.md#L237-L241",
   },
   "portkey-admin-mcp": {
     excerpt:
@@ -42,9 +42,9 @@ export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
   },
   careerrat: {
     excerpt:
-      "careerrat next          # show the next useful agent-led workflow\ncareerrat doctor        # verify setup, data, skills, and runtime health\ncareerrat update        # update an npm installation without touching user data\ncareerrat tracker       # write a recovery snapshot and summary\ncareerrat tracker-dev   # serve the local browser workspace at localhost:7777",
+      "careerrat next          # show the next useful agent-led workflow\ncareerrat doctor        # verify setup, data, skills, and runtime health\ncareerrat update        # update an npm installation without touching user data\ncareerrat tracker       # write a recovery snapshot and summary",
     sourceUrl:
-      "https://github.com/CodesWhat/careerrat/blob/f2f696d52de1f7352fdd6398bdf0dc855dff26ea/README.md#L490-L494",
+      "https://github.com/CodesWhat/careerrat/blob/76c8ee88dcb9a5ac27ea453a374411d37aab8306/README.md#L517-L520",
   },
   dilated: {
     excerpt:

@@ -347,7 +347,7 @@ test("field notes show attributed README excerpts and leave unsourced examples a
   const examples = [
     ["sockguard", "rules:"],
     ["drydock", "    environment:"],
-    ["portwing", "services:"],
+    ["portwing", "    read_only: true"],
     ["portkey-admin-mcp", "PORTKEY_API_KEY=your_key \\"],
     ["mouthtype", "2. Open the DMG, drag Mouthtype to Applications and open it."],
     ["idlescreen", "Open idlescreen once, then select it in System Settings under Wallpaper and"],

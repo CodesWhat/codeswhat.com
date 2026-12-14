@@ -45,12 +45,13 @@ export const OG_IMAGE = {
   alt: "CodesWhat: developer tools, apps and games",
 } as const;
 
-export type ProjectCategory = "server-tool" | "macos-app" | "web-app" | "game";
+export type ProjectCategory = "server-tool" | "macos-app" | "web-app" | "terminal-app" | "game";
 
 export const CATEGORY_LABELS: Record<ProjectCategory, string> = {
   "server-tool": "Server tool",
   "macos-app": "macOS app",
   "web-app": "Web app",
+  "terminal-app": "Terminal app",
   game: "Game",
 };
 
@@ -122,14 +123,14 @@ export const PROJECTS: Project[] = [
     name: "Idlescreen",
     category: "macos-app",
     tagline: "ASCII art screen saver",
-    description: "ASCII art screen saver for macOS, rendered in Metal with 19 procedural patterns.",
+    description: "ASCII art screen saver for macOS, with procedural patterns rendered in Metal.",
     status: "MIT · Swift",
     href: "https://github.com/CodesWhat/idlescreen",
   },
   {
     slug: "careerrat",
     name: "CareerRat",
-    category: "web-app",
+    category: "terminal-app",
     tagline: "Agentic job-search workspace",
     description:
       "Chat-first agentic job-search workspace: find, vet, tailor, track, and prep for roles with your own AI CLI.",
