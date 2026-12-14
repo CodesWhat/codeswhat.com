@@ -3,7 +3,7 @@
 //   npm run test:mutation              all targets
 //   npm run test:mutation -- posthog   one target
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 
 process.env.STRYKER_LIST_TARGETS = "1";
 const { targets } = await import("../stryker.config.mjs");
@@ -19,9 +19,11 @@ if (unknown.length > 0) {
 }
 const selected = names.length > 0 ? names : Object.keys(targets);
 
+const reportFor = (name) => new URL(`../reports/mutation/${name}.json`, import.meta.url);
+
 // Same score Stryker prints: killed and timed-out mutants over all valid mutants.
 function score(name) {
-  const path = new URL(`../reports/mutation/${name}.json`, import.meta.url);
+  const path = reportFor(name);
   if (!existsSync(path)) return undefined;
   const counts = { total: 0, detected: 0 };
   for (const file of Object.values(JSON.parse(readFileSync(path, "utf8")).files)) {
@@ -37,6 +39,8 @@ function score(name) {
 const rows = [];
 for (const name of selected) {
   console.log(`\n=== mutation target: ${name} ===`);
+  // A run that dies before writing its report must not show the last run's score.
+  rmSync(reportFor(name), { force: true });
   const started = Date.now();
   const run = spawnSync("npx", ["stryker", "run"], {
     stdio: "inherit",
