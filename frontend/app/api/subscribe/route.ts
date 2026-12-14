@@ -51,6 +51,7 @@ const EMAILOCTOPUS_TIMEOUT_MS = 5000;
 // Cloudflare documents 2048 characters as the longest response value.
 const MAX_CHALLENGE_RESPONSE_LENGTH = 2048;
 
+// Stryker disable all: the domain list is data, not logic
 // Block disposable email domains (Set for O(1) lookup).
 const disposableDomains = new Set([
   // Common disposable email services
@@ -156,6 +157,7 @@ const disposableDomains = new Set([
   "viewcastmedia.com",
   "wegwerfmail.de",
 ]);
+// Stryker restore all
 
 type Verification = "passed" | "rejected" | "unavailable";
 

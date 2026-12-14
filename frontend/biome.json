@@ -45,6 +45,8 @@
       "!**/.next",
       "!**/build",
       "!**/coverage",
+      "!**/.stryker-tmp",
+      "!**/reports",
       "!**/dist",
       "!**/out",
       "!**/.env",
