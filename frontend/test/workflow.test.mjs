@@ -39,8 +39,7 @@ function extractSteps(verify) {
 }
 
 const REQUIRED_RUNS = [
-  "npm run test:support",
-  "npm run test:subscribe",
+  "npm run test:coverage",
   "node --test test/workflow.test.mjs",
   "npm run test:posthog:browser",
   "npm run test:browser:all",
@@ -162,6 +161,28 @@ test("tests runs the PostHog response contract after the production build", () =
 
 test("tests keeps every required verification step, unconditional and blocking", () => {
   assert.deepEqual(verificationProblems(testsJob), []);
+});
+
+test("test:coverage runs every unit suite once and enforces the floor on unloaded files too", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const script = pkg.scripts["test:coverage"];
+  assert.match(script, /^c8 /);
+  for (const suite of ["scene", "posthog", "support", "subscribe"]) {
+    assert.equal(
+      script.split(`npm run test:${suite}`).length - 1,
+      1,
+      `test:coverage must run test:${suite} exactly once`,
+    );
+    assert.ok(pkg.scripts[`test:${suite}`], `test:${suite} must exist`);
+  }
+  const c8 = JSON.parse(readFileSync(new URL("../.c8rc.json", import.meta.url), "utf8"));
+  assert.equal(c8.all, true, "files no test imports must count as 0%");
+  assert.equal(c8["check-coverage"], true);
+  // Floors set from the 2026-12-13 baseline (94.55 lines, 96.17 branches, 89.65 functions).
+  // Raise them as coverage grows; never lower them.
+  assert.ok(c8.lines >= 93, "line floor");
+  assert.ok(c8.branches >= 95, "branch floor");
+  assert.ok(c8.functions >= 88, "function floor");
 });
 
 test("the verification guard rejects a removed step or an if:/continue-on-error: bypass", () => {
