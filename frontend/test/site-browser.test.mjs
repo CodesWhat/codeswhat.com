@@ -822,12 +822,18 @@ test("every page serves one identical static CSP that hashes each inline script"
   assert.ok(paths.includes("/") && paths.includes("/support"));
   assert.ok(paths.length > 3);
   let expected;
-  for (const path of [...paths, "/no-such-page", "/"]) {
+  // The studio pages answer 404 in production but prerender their own HTML and scripts.
+  const notFound = ["/no-such-page", "/studio/balloon", "/studio/coin"];
+  for (const path of [...paths, ...notFound, "/"]) {
     const response = await fetch(`${baseUrl}${path}`, { signal: AbortSignal.timeout(10_000) });
-    assert.equal(response.status, path === "/no-such-page" ? 404 : 200, path);
+    assert.equal(response.status, notFound.includes(path) ? 404 : 200, path);
     const policy = response.headers.get("content-security-policy") ?? "";
     expected ??= policy;
     assert.equal(policy, expected, `${path} serves the same CSP as every other route`);
+    assert.ok(
+      Buffer.byteLength(policy, "utf8") < 4096,
+      `${path} CSP is ${Buffer.byteLength(policy, "utf8")} bytes; it is sent on every response, so keep it under 4096 (Flight push scripts must be merged before hashing)`,
+    );
     const scriptSrc = policy
       .split(";")
       .map((directive) => directive.trim())

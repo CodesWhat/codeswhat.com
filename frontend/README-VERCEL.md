@@ -46,8 +46,8 @@ per-build inline scripts into every prerendered page (the chunk bootstrap, the F
 pushes and the theme-init script), so `next.config.ts` ships a placeholder and
 `csp-adapter.mjs` fills it during `next build`. Vercel builds through Next's adapter API
 and sets `NEXT_ADAPTER_PATH` to its own adapter, so ours takes the `adapterPath` slot,
-hashes the prerendered HTML in `onBuildComplete`, edits the routing headers and then calls
-Vercel's hooks. It fails the build if it can't hash.
+joins each page's adjacent Flight scripts and hashes the prerendered HTML in
+`onBuildComplete`, edits the routing headers and then calls Vercel's hooks. It fails the build if it can't hash.
 
 Keep the CSP's allowed third-party origins narrow. The production browser
 regression checks that every page serves the same policy and that scripts and frames
