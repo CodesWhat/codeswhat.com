@@ -899,6 +899,31 @@ test("with JavaScript off, submitting the signup never puts the address in the U
   await page.getByRole("button", { name: "Notify me" }).click({ force: true });
   await page.waitForTimeout(500);
   assert.doesNotMatch(page.url(), /email=|nojs|\?/);
+  // getByText skips <noscript>, so look the message up by its place.
+  const note = page.locator("form noscript p");
+  assert.ok(await note.isVisible(), "says why it won't send");
+  assert.match(await note.textContent(), /needs JavaScript/);
+  assert.equal(
+    await page.getByRole("button", { name: /toggle light and dark theme/i }).count(),
+    0,
+    "no button that does nothing",
+  );
+});
+
+test("high contrast doesn't cover the line above the homepage heading", {
+  timeout: 20_000,
+}, async (t) => {
+  const page = await localPage(t);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  const line = page.getByText("Tools, apps, games, and a developer for hire");
+  const shown = await line.screenshot();
+  await page.locator("h1").evaluate((h1) => {
+    h1.style.visibility = "hidden";
+    for (const child of h1.children) child.style.visibility = "hidden";
+  });
+  assert.ok(shown.equals(await line.screenshot()), "the heading's backing covers it");
 });
 
 test("the signup loads Turnstile only once the form is touched, then submits its response", {
