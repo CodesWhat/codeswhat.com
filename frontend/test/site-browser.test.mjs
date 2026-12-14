@@ -577,6 +577,26 @@ for (const [colorScheme, width] of [
   });
 }
 
+test("a retired project says it's no longer updated and doesn't ask for support", {
+  timeout: 20_000,
+}, async (t) => {
+  const page = await localPage(t);
+  await page.goto(`${baseUrl}/`);
+  const plate = (name) =>
+    page.locator("article").filter({ has: page.getByRole("heading", { name }) });
+  assert.equal(await plate("CareerRat").getByText("No longer updated").count(), 1);
+  assert.equal(await plate("Drydock").getByText("No longer updated").count(), 0);
+  for (const [slug, count] of [
+    ["careerrat", 1],
+    ["drydock", 0],
+  ]) {
+    await page.goto(`${baseUrl}/projects/${slug}`);
+    const main = page.locator("main");
+    assert.equal(await main.getByText("No longer updated", { exact: true }).count(), count, slug);
+    assert.equal(await main.getByText("Funded from the shared pool.").count(), 1 - count, slug);
+  }
+});
+
 test("support renders GitHub Sponsors first and the six tiers with validated links", {
   timeout: 20_000,
 }, async (t) => {
@@ -763,6 +783,42 @@ test("the page doesn't jump when the web fonts replace the fallback fonts", {
         `${path} at ${width}px: ${part} went from ${before[part]} to ${after[part]}`,
       );
     }
+  }
+});
+
+test("the header doesn't overlap when a visitor spaces out the text", {
+  timeout: 20_000,
+}, async (t) => {
+  const page = await localPage(t);
+  await page.goto(`${baseUrl}/support`);
+  await page.evaluate(() => document.fonts.ready);
+  // The spacing WCAG 1.4.12 says a page has to survive.
+  await page.addStyleTag({
+    content: "* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }",
+  });
+  for (const width of [320, 360, 375, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const overlaps = await page.evaluate(() => {
+      const text = (element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect();
+      };
+      const header = document.querySelector("header");
+      const logo = text(header.querySelector("a[href='/']"));
+      return [...header.querySelectorAll("nav a, button")]
+        .filter((element) => {
+          const box = element.matches("button") ? element.getBoundingClientRect() : text(element);
+          return (
+            box.left < logo.right &&
+            box.right > logo.left &&
+            box.top < logo.bottom &&
+            box.bottom > logo.top
+          );
+        })
+        .map((element) => element.textContent);
+    });
+    assert.deepEqual(overlaps, [], `at ${width}px`);
   }
 });
 

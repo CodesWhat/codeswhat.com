@@ -113,7 +113,7 @@ const cards = [
     return {
       out: path.join(publicDir, `og/${s.slug}.png`),
       html: page(`${brand}
-        <div class="label">Plate ${esc(s.no)} · ${esc(s.kind)}${s.comingSoon ? " · Coming soon" : ""}</div>
+        <div class="label">Plate ${esc(s.no)} · ${esc(s.kind)}${s.comingSoon ? " · Coming soon" : ""}${s.retired ? " · No longer updated" : ""}</div>
         <div class="name" style="font-size:${s.name.length > 12 ? 68 : 96}px"><em>${esc(s.name)}</em></div>
         <p class="latin">${esc(s.latin)}</p>
         <p class="sub" style="top:360px">${esc(s.tagline)}</p>

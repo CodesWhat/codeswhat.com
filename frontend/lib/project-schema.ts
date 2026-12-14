@@ -16,6 +16,7 @@ export function projectSoftwareNode(s: Specimen) {
     url,
     ...(s.kind === "Game" ? {} : { programmingLanguage: s.language }),
     ...(s.comingSoon ? { creativeWorkStatus: "In development" } : {}),
+    ...(s.retired ? { creativeWorkStatus: "Discontinued" } : {}),
     author: ORG,
     publisher: ORG,
     ...(s.repo ? { codeRepository: s.repo, license: `${s.repo}/blob/main/LICENSE` } : {}),

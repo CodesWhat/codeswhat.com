@@ -134,7 +134,9 @@ export default function Home() {
                       <span className={styles.chip}>
                         {specimen.comingSoon
                           ? "Coming soon"
-                          : `${specimen.license} · ${specimen.language}`}
+                          : specimen.retired
+                            ? "No longer updated"
+                            : `${specimen.license} · ${specimen.language}`}
                       </span>
                       <Link href={`/projects/${specimen.slug}`}>Field notes</Link>
                       {specimen.site ? (

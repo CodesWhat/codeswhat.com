@@ -18,6 +18,7 @@ export type Specimen = {
   runsOn?: string;
   site?: string;
   comingSoon?: boolean;
+  retired?: boolean;
   repo?: string;
   docs?: string;
   alt: string;
@@ -167,6 +168,7 @@ export const SPECIMENS: Specimen[] = PROJECTS.map((p, i) => {
     about: p.description,
     site: p.href,
     comingSoon: p.comingSoon,
+    retired: p.retired,
     ...FIELD[p.slug],
   };
 });

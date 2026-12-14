@@ -87,6 +87,8 @@ test("llms.txt gives each project its links, and leaves out ones it doesn't have
       "  - Docs: https://getdrydock.com/docs",
     ].join("\n"),
   );
+  assert.doesNotMatch(entry("Drydock"), /No longer updated/);
+  assert.match(entry("CareerRat"), / No longer updated\. MIT, JavaScript\.\n/);
   const conga = entry("Conga Crawler");
   assert.deepEqual(conga.split("\n").slice(1), [
     `  - Field notes: ${BASE_URL}/projects/conga-crawler`,

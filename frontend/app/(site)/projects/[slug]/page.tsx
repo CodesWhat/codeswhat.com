@@ -84,6 +84,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
             <p className={styles.detailLatin}>{s.latin}</p>
             <p className={styles.lede}>{s.about}</p>
             {s.comingSoon ? <p className={styles.chip}>Coming soon</p> : null}
+            {s.retired ? <p className={styles.chip}>No longer updated</p> : null}
             <ul className={styles.metaRow} aria-label="License and language">
               <li>{s.license}</li>
               <li>{s.language}</li>
@@ -208,7 +209,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
           </dl>
         </section>
 
-        {!s.comingSoon && s.license !== "All rights reserved" ? (
+        {!s.comingSoon && !s.retired && s.license !== "All rights reserved" ? (
           <div className={styles.upkeep}>
             <strong>Upkeep</strong>
             {s.slug === "systema-machinae" ? (
