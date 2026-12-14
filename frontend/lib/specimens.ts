@@ -175,6 +175,19 @@ export const SPECIMENS: Specimen[] = PROJECTS.map((p, i) => {
 
 export const bySlug = (slug: string) => SPECIMENS.find((s) => s.slug === slug);
 
+/** Where to take a bug or a question about a project. */
+export function helpFor(s: Pick<Specimen, "repo" | "retired">) {
+  if (!s.repo) return { label: "Email me a bug or a question", href: "mailto:hello@codeswhat.com" };
+  if (s.retired) {
+    return {
+      note: "There won't be any more fixes, but you can still get the last version.",
+      label: "Last release on GitHub",
+      href: `${s.repo}/releases/latest`,
+    };
+  }
+  return { label: "Report a bug or ask a question on GitHub", href: `${s.repo}/issues` };
+}
+
 export const SERVICES = [
   {
     title: "Zero to one, fast",

@@ -400,6 +400,28 @@ test("field notes say what a project runs on, and leave the row out for a websit
   assert.equal(await row.count(), 0);
 });
 
+test("field notes say where to get help", { timeout: 30_000 }, async (t) => {
+  const page = await localPage(t);
+  const help = page.locator("dl > div").filter({ has: page.getByText("Help", { exact: true }) });
+  for (const [slug, text, href] of [
+    [
+      "drydock",
+      "Report a bug or ask a question on GitHub",
+      "https://github.com/CodesWhat/drydock/issues",
+    ],
+    ["conga-crawler", "Email me a bug or a question", "mailto:hello@codeswhat.com"],
+    [
+      "careerrat",
+      "There won't be any more fixes, but you can still get the last version. Last release on GitHub",
+      "https://github.com/CodesWhat/careerrat/releases/latest",
+    ],
+  ]) {
+    await page.goto(`${baseUrl}/projects/${slug}`);
+    assert.equal(await help.locator("dd").textContent(), text);
+    assert.equal(await help.getByRole("link").getAttribute("href"), href);
+  }
+});
+
 test("project screenshots load at the size the page reserved for them", {
   timeout: 60_000,
 }, async (t) => {
