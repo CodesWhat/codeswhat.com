@@ -207,7 +207,8 @@ async function turnstilePage(t, mode, page) {
   return { page, requests };
 }
 
-async function signup(page, email = "reader@example.com") {
+// The signup's email field, once React is listening to it.
+async function signupField(page) {
   const field = page.getByLabel(/A note when something new ships/);
   // Tests that load with "domcontentloaded" can reach the form before React has
   // hydrated it. Input typed then never reaches state, so the submit sees an empty
@@ -217,6 +218,11 @@ async function signup(page, email = "reader@example.com") {
     (el) => Object.keys(el).some((key) => key.startsWith("__reactProps$")),
     handle,
   );
+  return field;
+}
+
+async function signup(page, email = "reader@example.com") {
+  const field = await signupField(page);
   await field.fill(email);
   await page.getByRole("button", { name: "Notify me" }).click();
 }
@@ -1204,7 +1210,7 @@ test("a widget that fails to render is rendered again on the next try", {
   const { page } = await turnstilePage(t, "throw-then-pass");
   await page.route("**/api/subscribe", (route) => route.fulfill({ status: 200, body: "{}" }));
   await page.goto(baseUrl, { waitUntil: "networkidle" });
-  await page.getByLabel(/A note when something new ships/).focus();
+  await (await signupField(page)).focus();
   await page.waitForFunction(() => window.__turnstile?.options.length === 1);
   await signup(page);
   await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
@@ -1220,7 +1226,7 @@ test("an answer that expired is never sent", { timeout: 30_000 }, async (t) => {
       return route.fulfill({ status: 200, body: "{}" });
     });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
-    await page.getByLabel(/A note when something new ships/).focus();
+    await (await signupField(page)).focus();
     await page.waitForFunction(() => window.__turnstile?.options.length === 1);
     await page.evaluate((name) => {
       const [widget] = window.__turnstile.options;
@@ -1249,14 +1255,21 @@ test("a widget that fails while the form is waiting says so right away", {
   await page.getByRole("alert").filter({ hasText: "human check" }).waitFor({ timeout: 5_000 });
 });
 
-test("the human check follows the page's theme", { timeout: 20_000 }, async (t) => {
-  for (const theme of ["light", "dark"]) {
+test("the human check follows the page's theme, not the system's", {
+  timeout: 20_000,
+}, async (t) => {
+  for (const [system, chosen] of [
+    ["light", "dark"],
+    ["dark", "light"],
+  ]) {
     const { page } = await turnstilePage(t, "withhold");
-    await page.emulateMedia({ colorScheme: theme });
+    await page.emulateMedia({ colorScheme: system });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
-    await page.getByLabel(/A note when something new ships/).focus();
+    const field = await signupField(page);
+    await page.getByRole("button", { name: /toggle light and dark theme/i }).click();
+    await field.focus();
     await page.waitForFunction(() => window.__turnstile?.options.length === 1);
-    assert.equal(await page.evaluate(() => window.__turnstile.options[0].theme), theme);
+    assert.equal(await page.evaluate(() => window.__turnstile.options[0].theme), chosen);
   }
 });
 
