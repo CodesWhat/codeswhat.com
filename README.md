@@ -12,7 +12,8 @@ and start the development server with `npm run dev`. CI and Vercel install with
 Existing checks are `npm run lint`, `npm run type-check`, `npm run test:scene`,
 `npm run test:posthog`, `npm run test:support` and `npm run test:subscribe`.
 Run `npm run build:test`, then `npm run test:browser` to check the production page
-and invalid newsletter input. The browser check uses the existing Playwright
+and invalid newsletter input. The browser check runs axe's accessibility rules on every page, in
+light and dark. It uses the existing Playwright
 dependency with installed Chromium or Chrome. `build:test` bakes in the support and
 Turnstile fixtures the page reads at build time. CI runs `npm run test:browser:all`,
 which repeats it on Chromium, Firefox and WebKit. It uses a temporary local

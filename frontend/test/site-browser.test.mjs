@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { chromium, firefox, webkit } from "playwright-core";
+import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
 import { SCREENSHOTS } from "../lib/screenshots.ts";
 import { SPECIMEN_EXAMPLES } from "../lib/specimen-examples.ts";
 
@@ -484,6 +485,62 @@ test("a project with a repository links its releases, and one without doesn't", 
   assert.equal(await page.getByRole("link", { name: "Visit the site" }).count(), 1);
   assert.equal(await releases.count(), 0);
 });
+
+test("an unknown address gets a page with a way back", { timeout: 30_000 }, async (t) => {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const response = await page.goto(`${baseUrl}/no-such-page`);
+  assert.equal(response.status(), 404);
+  assert.equal(await page.title(), "Page not found | CodesWhat");
+  assert.match(
+    await page.locator('meta[name="robots"]').first().getAttribute("content"),
+    /noindex/,
+  );
+  await page.getByRole("heading", { level: 1, name: "Nothing filed here." }).waitFor();
+  await page.getByRole("link", { name: "Back to the catalogue" }).click();
+  await page.waitForURL(`${baseUrl}/`);
+});
+
+// axe can't judge text on the dotted and highlighted backgrounds, so it doesn't report those.
+for (const [colorScheme, width] of [
+  ["light", 1280],
+  ["dark", 375],
+]) {
+  test(`every page passes the accessibility checks (${colorScheme}, ${width}px)`, {
+    timeout: 120_000,
+  }, async (t) => {
+    const axe = readFileSync(
+      new URL("../node_modules/axe-core/axe.min.js", import.meta.url),
+      "utf8",
+    );
+    // bypassCSP only lets axe in. The policy has its own tests.
+    const context = await browser.newContext({
+      bypassCSP: true,
+      colorScheme,
+      reducedMotion: "reduce",
+      viewport: { width, height: 900 },
+    });
+    t.after(() => context.close());
+    const paths = [
+      "/",
+      "/support",
+      ...PROJECT_SLUGS.map((slug) => `/projects/${slug}`),
+      "/no-such-page",
+    ];
+    for (const path of paths) {
+      const page = await context.newPage();
+      await page.goto(`${baseUrl}${path}`);
+      await page.evaluate(axe);
+      const violations = await page.evaluate(async () => {
+        const { violations } = await globalThis.axe.run(document);
+        return violations.flatMap(({ id, nodes }) => nodes.map(({ target }) => `${id}: ${target}`));
+      });
+      assert.deepEqual(violations, [], path);
+      await page.close();
+    }
+  });
+}
 
 test("support renders GitHub Sponsors first and the six tiers with validated links", {
   timeout: 20_000,
