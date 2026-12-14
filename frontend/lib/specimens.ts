@@ -15,6 +15,7 @@ export type Specimen = {
   temperament: string;
   marks: string;
   handling: string;
+  runsOn?: string;
   site?: string;
   comingSoon?: boolean;
   repo?: string;
@@ -25,7 +26,7 @@ export type Specimen = {
 type Field = Pick<
   Specimen,
   "latin" | "habitat" | "diet" | "temperament" | "marks" | "handling" | "alt"
-> & { docs?: string; repo?: string };
+> & { runsOn?: string; docs?: string; repo?: string };
 
 const FIELD: Record<string, Field> = {
   drydock: {
@@ -36,6 +37,7 @@ const FIELD: Record<string, Field> = {
     marks: "Glossy sky blue, one eye, and the eye is an X. The X is not a mood.",
     handling:
       "Self-hosted. Point it at what you're running and it flags outdated or exposed images, then says so.",
+    runsOn: "Docker on amd64 or arm64",
     alt: "Pixel art of a glossy blue toy whale facing left, with a round white eye marked with an X",
     docs: "https://getdrydock.com/docs",
     repo: `${GITHUB_URL}/drydock`,
@@ -49,6 +51,7 @@ const FIELD: Record<string, Field> = {
       "Brown and orange, white muzzle, studded collar. Looks friendly until you ask for a port.",
     handling:
       "Sits in front of the Docker socket. You list the requests allowed through and everything else is refused.",
+    runsOn: "Docker on amd64 or arm64",
     alt: "Pixel art of a brown toy bulldog facing left with a spiked black collar, a white muzzle and an X for an eye",
     docs: "https://getsockguard.com/docs",
     repo: `${GITHUB_URL}/sockguard`,
@@ -61,6 +64,7 @@ const FIELD: Record<string, Field> = {
     marks: "Grey pigeon, purple and teal neck bands, orange feet, one X for an eye.",
     handling:
       "Runs beside Docker so you can control containers from anywhere, without exposing the daemon.",
+    runsOn: "Docker on amd64, arm64 or armv7, or Linux packages (deb, rpm)",
     alt: "Pixel art of a grey pigeon facing left with an orange beak, purple and teal neck bands and an X for an eye",
     docs: "https://portwing.codeswhat.com/docs",
     repo: `${GITHUB_URL}/portwing`,
@@ -73,6 +77,7 @@ const FIELD: Record<string, Field> = {
     marks: "A hexagon with a chevron in it, over a squiggle. No feathers, no fur.",
     handling:
       "An MCP server for the Portkey admin API. Manage configs, keys, guardrails and analytics from any MCP client.",
+    runsOn: "Node.js 24 or newer",
     alt: "Pixel art of a dark tile with a red-to-blue hexagon holding a chevron, above a white squiggle",
     docs: `${GITHUB_URL}/portkey-admin-mcp/tree/main/docs`,
     repo: `${GITHUB_URL}/portkey-admin-mcp`,
@@ -84,6 +89,7 @@ const FIELD: Record<string, Field> = {
     temperament: "Speaks when spoken to.",
     marks: "Red lips, a dark mouth, and a text cursor where you'd expect a tongue.",
     handling: "Local push-to-talk dictation for macOS. Mouth in, text back.",
+    runsOn: "Apple silicon Macs, macOS 26 or later",
     alt: "Pixel art of glossy red lips with a dark mouth and a white text cursor, on an orange tile",
     docs: "https://docs.mouthtype.app",
     repo: `${GITHUB_URL}/mouthtype`,
@@ -96,6 +102,7 @@ const FIELD: Record<string, Field> = {
     marks:
       "A silver CRT with a green ghost on it, split into red and blue. Do not adjust your set.",
     handling: "An ASCII art screen saver for macOS, rendered in Metal. Leave the room.",
+    runsOn: "Apple silicon Macs, macOS 26 or later",
     alt: "Pixel art of a silver CRT monitor whose green screen shows a ghostly figure split into orange and blue",
     repo: `${GITHUB_URL}/idlescreen`,
   },
@@ -107,6 +114,7 @@ const FIELD: Record<string, Field> = {
     marks: "Grey rat, blue tie, brown briefcase, both eyes X'd out. Job hunting does that.",
     handling:
       "A chat-first workspace that finds, vets, tailors, tracks and preps roles, using your own AI CLI.",
+    runsOn: "Node.js 24.22.1 or newer in 24.x, or 26.12.1 or newer, plus Python 3.11 or newer",
     alt: "Pixel art of a grey cartoon rat in a white shirt and blue tie holding a brown briefcase, with X eyes",
     docs: "https://careerrat.com/docs",
     repo: `${GITHUB_URL}/careerrat`,
@@ -128,6 +136,7 @@ const FIELD: Record<string, Field> = {
     marks: "Two red eyes on a yellow tile, pupils wide open. It's been up a while.",
     handling:
       "A menu bar app that keeps your Mac awake: timed holds, triggers, a CLI for agents, and an opt-in, still experimental closed-lid mode.",
+    runsOn: "Apple silicon Macs, macOS 26 or later",
     alt: "Pixel art of a yellow tile with two wide red-outlined eyes and small square pupils",
     docs: `${GITHUB_URL}/dilated/tree/main/docs`,
     repo: `${GITHUB_URL}/dilated`,
@@ -140,6 +149,7 @@ const FIELD: Record<string, Field> = {
     marks: "A silver-helmeted knight beside a skeleton in a red scarf. An unlikely party.",
     handling:
       "Available on the App Store for iPhone. Recruit heroes, build your conga line and keep the party moving through the dungeon.",
+    runsOn: "iOS 15 or later",
     alt: "Pixel art of a silver-helmeted knight beside a yellow-eyed skeleton wearing a red scarf",
   },
 };
