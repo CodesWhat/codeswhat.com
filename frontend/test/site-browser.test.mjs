@@ -164,8 +164,8 @@ async function localPage(t) {
 // mirror the widget: "pass" hands back the dummy response the always-pass keys
 // issue, "reject" hands back a value siteverify refuses, "error" fires the
 // error callback. Each render and reset is recorded for the assertions.
-async function turnstilePage(t, mode) {
-  const page = await localPage(t);
+async function turnstilePage(t, mode, page) {
+  page ??= await localPage(t);
   const requests = [];
   await page.context().route(`${TURNSTILE_SCRIPT_URL}**`, (route) => {
     requests.push(route.request().url());
@@ -192,7 +192,12 @@ async function turnstilePage(t, mode) {
         };
         window.__turnstile = { options, resets: () => resets };
         window.turnstile = {
-          render(el, o) { options.push(o); answer(o); return "widget-" + options.length; },
+          render(el, o) {
+            options.push(o);
+            if (mode === "throw-then-pass" && options.length === 1) throw new Error("render failed");
+            answer(o);
+            return "widget-" + options.length;
+          },
           reset() { resets += 1; answer(options[options.length - 1]); },
           remove() {},
         };
@@ -202,7 +207,8 @@ async function turnstilePage(t, mode) {
   return { page, requests };
 }
 
-async function signup(page, email = "reader@example.com") {
+// The signup's email field, once React is listening to it.
+async function signupField(page) {
   const field = page.getByLabel(/A note when something new ships/);
   // Tests that load with "domcontentloaded" can reach the form before React has
   // hydrated it. Input typed then never reaches state, so the submit sees an empty
@@ -212,6 +218,11 @@ async function signup(page, email = "reader@example.com") {
     (el) => Object.keys(el).some((key) => key.startsWith("__reactProps$")),
     handle,
   );
+  return field;
+}
+
+async function signup(page, email = "reader@example.com") {
+  const field = await signupField(page);
   await field.fill(email);
   await page.getByRole("button", { name: "Notify me" }).click();
 }
@@ -254,6 +265,33 @@ test("homepage renders the specimen plates and the theme toggle flips and persis
   assert.equal(await page.evaluate(() => localStorage.getItem("theme")), flipped);
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(await theme(), flipped, "the saved theme survives a reload");
+  assert.deepEqual(errors, []);
+});
+
+test("the theme toggle goes both ways, even when the browser won't save it", {
+  timeout: 20_000,
+}, async (t) => {
+  const page = await localPage(t);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error("storage is off");
+    };
+  });
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  const toggle = page.getByRole("button", { name: /toggle light and dark theme/i });
+  for (const theme of ["dark", "light"]) {
+    await toggle.click();
+    assert.deepEqual(
+      await page.evaluate(() => [
+        document.documentElement.dataset.theme,
+        document.documentElement.style.colorScheme,
+      ]),
+      [theme, theme],
+    );
+  }
   assert.deepEqual(errors, []);
 });
 
@@ -1166,6 +1204,111 @@ test("a challenge withheld past 120s shows the failure and re-enables the form",
   assert.equal(await page.getByRole("button", { name: "Notify me" }).isEnabled(), true);
 });
 
+test("a widget that fails to render is rendered again on the next try", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "throw-then-pass");
+  await page.route("**/api/subscribe", (route) => route.fulfill({ status: 200, body: "{}" }));
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await (await signupField(page)).focus();
+  await page.waitForFunction(() => window.__turnstile?.options.length === 1);
+  await signup(page);
+  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  assert.equal(await page.evaluate(() => window.__turnstile.options.length), 2);
+});
+
+test("an answer that expired is never sent", { timeout: 30_000 }, async (t) => {
+  for (const ending of ["expired-callback", "timeout-callback"]) {
+    const { page } = await turnstilePage(t, "withhold");
+    const sent = [];
+    await page.route("**/api/subscribe", (route) => {
+      sent.push(route.request().postDataJSON().turnstileResponse);
+      return route.fulfill({ status: 200, body: "{}" });
+    });
+    await page.goto(baseUrl, { waitUntil: "networkidle" });
+    await (await signupField(page)).focus();
+    await page.waitForFunction(() => window.__turnstile?.options.length === 1);
+    await page.evaluate((name) => {
+      const [widget] = window.__turnstile.options;
+      widget.callback("OLD");
+      widget[name]();
+    }, ending);
+    await signup(page);
+    await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
+    await page.evaluate(() => window.__turnstile.options[0].callback("NEW"));
+    await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+    assert.deepEqual(sent, ["NEW"], ending);
+  }
+});
+
+test("a widget that fails while the form is waiting says so right away", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "withhold");
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await signup(page);
+  await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => window.__turnstile?.options.length === 1);
+  // Let the form start waiting for the answer before the widget gives up.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  await page.evaluate(() => window.__turnstile.options[0]["error-callback"]());
+  await page.getByRole("alert").filter({ hasText: "human check" }).waitFor({ timeout: 5_000 });
+});
+
+test("the human check follows the page's theme, not the system's", {
+  timeout: 20_000,
+}, async (t) => {
+  for (const [system, chosen] of [
+    ["light", "dark"],
+    ["dark", "light"],
+  ]) {
+    const { page } = await turnstilePage(t, "withhold");
+    await page.emulateMedia({ colorScheme: system });
+    await page.goto(baseUrl, { waitUntil: "networkidle" });
+    const field = await signupField(page);
+    await page.getByRole("button", { name: /toggle light and dark theme/i }).click();
+    await field.focus();
+    await page.waitForFunction(() => window.__turnstile?.options.length === 1);
+    assert.equal(await page.evaluate(() => window.__turnstile.options[0].theme), chosen);
+  }
+});
+
+test("an address that grows past the limit in lowercase is refused", {
+  timeout: 20_000,
+}, async (t) => {
+  const page = await localPage(t);
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  // A dotted capital I is one character that lowercases to two.
+  await signup(page, `\u0130${"a".repeat(241)}@example.com`);
+  await page.getByRole("alert").filter({ hasText: "too long" }).waitFor({ timeout: 5_000 });
+});
+
+test("a bot that fills the trap before the page is ready still sends nothing", {
+  timeout: 20_000,
+}, async (t) => {
+  const page = await localPage(t);
+  const calls = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/subscribe")) calls.push(request.url());
+  });
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/_next/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(baseUrl, { waitUntil: "commit" });
+  const trap = page.locator("input[name='website']");
+  await trap.fill("https://spam.example", { force: true });
+  release();
+  await signup(page, "bot@example.com");
+  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  assert.equal(await trap.inputValue(), "https://spam.example");
+  assert.deepEqual(calls, []);
+});
+
 test("a missing verification response tells the visitor to refresh", {
   timeout: 20_000,
 }, async (t) => {
@@ -1640,6 +1783,27 @@ test("PostHog sends the destination path on client navigation and on Back", {
   await page.waitForURL(`${baseUrl}/`);
   await waitUntil(() => pageviewPaths(events).length >= 3, "three pageviews");
   assert.deepEqual(pageviewPaths(events), ["/", href, "/"]);
+});
+
+test("a signup the server can't explain gets a plain message and a fixed error class", {
+  timeout: 30_000,
+}, async (t) => {
+  const { page, events } = await posthogPage(t);
+  await turnstilePage(t, "pass", page);
+  await page.route("**/api/subscribe", (route) =>
+    route.fulfill({ status: 503, contentType: "text/html", body: "<h1>Bad gateway</h1>" }),
+  );
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await signup(page);
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Something went wrong. Try again." })
+    .waitFor({ timeout: 5_000 });
+  const signups = () => events.filter(({ event }) => event === "newsletter submitted");
+  await waitUntil(() => signups().length > 0, "the signup event");
+  assert.equal(signups()[0].properties.result, "error");
+  assert.equal(signups()[0].properties.error_class, "unavailable");
+  assert.doesNotMatch(JSON.stringify(events), /reader@example|Bad gateway/);
 });
 
 test("PostHog sends a sanitized CTA event", { timeout: 30_000 }, async (t) => {
