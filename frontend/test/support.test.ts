@@ -47,6 +47,8 @@ test("validLink rejects http, other hosts, credentials, and bare paths", () => {
     "https://buy.stripe.com",
     "https://buy.stripe.com/",
     "javascript:alert(1)",
+    "https://",
+    "https://buy stripe.com/x",
     "not a url",
     "",
     null,
@@ -55,6 +57,23 @@ test("validLink rejects http, other hosts, credentials, and bare paths", () => {
   ]) {
     assert.equal(validLink(value), false, String(value));
   }
+});
+
+test("validLink rejects values a browser would resolve against our own site", () => {
+  for (const value of [
+    "https:/buy.stripe.com/x",
+    "https:buy.stripe.com/x",
+    "https:\\\\buy.stripe.com/x",
+    "https:\\buy.stripe.com/x",
+    " https://buy.stripe.com/x",
+    "\thttps://buy.stripe.com/x",
+    "\nhttps://buy.stripe.com/x",
+    "//buy.stripe.com/x",
+  ]) {
+    assert.equal(validLink(value), false, JSON.stringify(value));
+  }
+  // An uppercase scheme is the same absolute URL to a browser, so it stays valid.
+  assert.equal(validLink("HTTPS://buy.stripe.com/x"), true);
 });
 
 test("supportLinksFrom handles bad JSON, non-objects, and unknown ids", () => {
