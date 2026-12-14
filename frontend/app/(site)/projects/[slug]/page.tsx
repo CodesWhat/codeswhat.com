@@ -167,6 +167,12 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
               <dt>Handling</dt>
               <dd>{s.handling}</dd>
             </div>
+            {s.runsOn ? (
+              <div>
+                <dt>Runs on</dt>
+                <dd>{s.runsOn}</dd>
+              </div>
+            ) : null}
             {example ? (
               <div>
                 <dt>Specimen in use</dt>

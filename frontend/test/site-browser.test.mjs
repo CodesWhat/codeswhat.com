@@ -385,6 +385,19 @@ test("field notes show attributed README excerpts and leave unsourced examples a
   );
 });
 
+test("field notes say what a project runs on, and leave the row out for a website", {
+  timeout: 30_000,
+}, async (t) => {
+  const page = await localPage(t);
+  const row = page.locator("dl > div").filter({ has: page.getByText("Runs on", { exact: true }) });
+  await page.goto(`${baseUrl}/projects/dilated`, { waitUntil: "networkidle" });
+  assert.equal(await row.locator("dd").textContent(), "Apple silicon Macs, macOS 26 or later");
+
+  await page.goto(`${baseUrl}/projects/systema-machinae`, { waitUntil: "networkidle" });
+  assert.equal(await page.getByText("Handling", { exact: true }).count(), 1);
+  assert.equal(await row.count(), 0);
+});
+
 test("light is the default paper when the system has no dark preference", {
   timeout: 15_000,
 }, async (t) => {
