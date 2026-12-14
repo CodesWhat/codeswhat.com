@@ -163,6 +163,53 @@ test("onBuildComplete hashes the merged files on disk before the delegate runs",
   rmSync(work, { recursive: true, force: true });
 });
 
+test("the delegate runs last and sees merged HTML, its new size and the filled CSP", async () => {
+  const delegateFile = join(dir, "delegate.mjs");
+  writeFileSync(
+    delegateFile,
+    `import { readFileSync } from "node:fs";
+export default {
+  onBuildComplete(ctx) {
+    const [prerender] = ctx.outputs.prerenders;
+    ctx.seen = {
+      html: readFileSync(prerender.fallback.filePath, "utf8"),
+      size: prerender.htmlSize,
+      csp: ctx.routing.beforeMiddleware[0].headers["content-security-policy"],
+    };
+  },
+};
+`,
+  );
+  // The adapter reads the variable when it's evaluated, so load a second copy of it.
+  process.env.NEXT_ADAPTER_PATH = delegateFile;
+  const { default: wrapping } = await import("../csp-adapter.mjs?delegate");
+  process.env.NEXT_ADAPTER_PATH = adapterFile;
+
+  const distDir = mkdtempSync(join(dir, "delegate-dist-"));
+  writeFileSync(join(distDir, "routes-manifest.json"), `{"csp":"${PLACEHOLDER}"}`);
+  const page = join(dir, "delegate.html");
+  const push = (n) => `<script>self.__next_f.push([1,"${n}"])</script>`;
+  writeFileSync(page, `<html>${push(1)}${push(2)}</html>`);
+  const ctx = {
+    distDir,
+    routing: {
+      beforeMiddleware: [{ headers: { "content-security-policy": `script-src ${PLACEHOLDER}` } }],
+    },
+    outputs: {
+      prerenders: [{ ...prerender("/", "/", page), htmlSize: 1 }],
+      staticFiles: [],
+      appPages: [{ pathname: "/" }],
+    },
+  };
+  await wrapping.onBuildComplete(ctx);
+  assert.equal(
+    ctx.seen.html,
+    '<html><script>self.__next_f.push([1,"1"]);self.__next_f.push([1,"2"])</script></html>',
+  );
+  assert.equal(ctx.seen.size, Buffer.byteLength(ctx.seen.html, "utf8"));
+  assert.match(ctx.seen.csp, /^script-src 'sha256-[A-Za-z0-9+/=]+'$/);
+});
+
 test("NEXT_ADAPTER_PATH pointing at the adapter itself does not recurse", async () => {
   const config = { marker: true };
   assert.equal(await adapter.modifyConfig(config, {}), config);

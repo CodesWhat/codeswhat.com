@@ -822,9 +822,11 @@ test("every page serves one identical static CSP that hashes each inline script"
   assert.ok(paths.includes("/") && paths.includes("/support"));
   assert.ok(paths.length > 3);
   let expected;
-  for (const path of [...paths, "/no-such-page", "/"]) {
+  // The studio pages answer 404 in production but prerender their own HTML and scripts.
+  const notFound = ["/no-such-page", "/studio/balloon", "/studio/coin"];
+  for (const path of [...paths, ...notFound, "/"]) {
     const response = await fetch(`${baseUrl}${path}`, { signal: AbortSignal.timeout(10_000) });
-    assert.equal(response.status, path === "/no-such-page" ? 404 : 200, path);
+    assert.equal(response.status, notFound.includes(path) ? 404 : 200, path);
     const policy = response.headers.get("content-security-policy") ?? "";
     expected ??= policy;
     assert.equal(policy, expected, `${path} serves the same CSP as every other route`);
