@@ -33,19 +33,32 @@ export function inlineScripts(html) {
   return scripts;
 }
 
-// Next escapes `<` in the Flight payload, so `</script><script>self.__next_f.push(` can't
-// appear inside a string literal and `[^<]*` spans exactly one push call.
-const FLIGHT_SCRIPT = String.raw`<script>self\.__next_f\.push\([^<]*\)<\/script>`;
-const FLIGHT_RUN = new RegExp(`(?:${FLIGHT_SCRIPT}){2,}`, "g");
-const FLIGHT_BODY = /<script>([\s\S]*?)<\/script>/g;
+const SCRIPT_END = "</script>";
+const FLIGHT_CALL = "self.__next_f.push(";
+const FLIGHT_START = `<script>${FLIGHT_CALL}`;
+const FLIGHT_JOINT = SCRIPT_END + FLIGHT_START;
 
 // Joins directly adjacent attribute-less Flight push scripts into one, in order. Anything
-// else, including scripts separated by markup or whitespace, stays byte-identical.
+// else, including scripts separated by markup or whitespace, stays byte-identical. Next
+// escapes `<` in the Flight payload, so the first `</script>` always ends the script and the
+// joint can't appear inside a string literal.
 export function mergeFlightScripts(html) {
-  return html.replace(FLIGHT_RUN, (run) => {
-    const bodies = [...run.matchAll(FLIGHT_BODY)].map(([, body]) => body);
-    return `<script>${bodies.join(";")}</script>`;
-  });
+  let merged = "";
+  let at = 0;
+  for (;;) {
+    const start = html.indexOf(FLIGHT_START, at);
+    const end = start === -1 ? -1 : html.indexOf(SCRIPT_END, start);
+    if (end === -1) return merged + html.slice(at);
+    merged += html.slice(at, end);
+    at = end;
+    while (html.startsWith(FLIGHT_JOINT, at)) {
+      const next = at + FLIGHT_JOINT.length;
+      const nextEnd = html.indexOf(SCRIPT_END, next);
+      if (nextEnd === -1) return merged + html.slice(at);
+      merged += `;${FLIGHT_CALL}${html.slice(next, nextEnd)}`;
+      at = nextEnd;
+    }
+  }
 }
 
 function fail(message) {
