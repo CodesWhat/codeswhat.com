@@ -360,3 +360,15 @@ test("supportLinksFrom says why it dropped each input", () => {
 test("the GitHub Sponsors URL points at the CodesWhat org", () => {
   assert.equal(GITHUB_SPONSORS_URL, "https://github.com/sponsors/CodesWhat");
 });
+
+test("a project marked coming soon says so to search engines, and a released one doesn't", () => {
+  const released = SPECIMENS.find((s) => s.license !== "All rights reserved");
+  assert.ok(released);
+  const upcoming = { ...released, comingSoon: true };
+
+  assert.equal(projectDescription(upcoming), `${released.about} Coming soon.`);
+  assert.equal(projectSoftwareNode(upcoming).creativeWorkStatus, "In development");
+
+  assert.doesNotMatch(projectDescription(released), /Coming soon/);
+  assert.equal("creativeWorkStatus" in projectSoftwareNode(released), false);
+});

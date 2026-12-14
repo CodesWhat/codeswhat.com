@@ -1343,6 +1343,14 @@ async function posthogPage(t, { privacy } = {}) {
   }
   const requests = [];
   const events = [];
+  // Our own script files that contain the SDK, found by a string only it has.
+  const sdkFiles = [];
+  context.on("response", async (response) => {
+    const url = new URL(response.url());
+    if (url.origin !== baseUrl || !url.pathname.endsWith(".js")) return;
+    const body = await response.text().catch(() => "");
+    if (body.includes("web-vitals")) sdkFiles.push(url.pathname);
+  });
   await context.route("**/*", (route) => {
     if (new URL(route.request().url()).origin === baseUrl) return route.continue();
     return route.abort();
@@ -1361,7 +1369,7 @@ async function posthogPage(t, { privacy } = {}) {
     if (request.method() === "POST") events.push(...decodePostHogBody(request));
     return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
   });
-  return { page: await context.newPage(), requests, events };
+  return { page: await context.newPage(), requests, events, sdkFiles };
 }
 
 // posthog-js batches captures and flushes on a timer, so wait on the condition itself.
@@ -1380,7 +1388,7 @@ const pageviewPaths = (events) =>
 test("PostHog sends a sanitized pageview with no query string or raw URL", {
   timeout: 30_000,
 }, async (t) => {
-  const { page, requests, events } = await posthogPage(t);
+  const { page, requests, events, sdkFiles } = await posthogPage(t);
   await page.goto(`${baseUrl}/?utm_source=github&secret=abc123&gclid=zz`, {
     waitUntil: "networkidle",
   });
@@ -1395,11 +1403,56 @@ test("PostHog sends a sanitized pageview with no query string or raw URL", {
     assert.ok(POSTHOG_EVENT_KEYS.has(key), `unexpected $pageview property ${key}`);
   }
   assert.doesNotMatch(JSON.stringify(events), /secret=|abc123|gclid|127\.0\.0\.1:\d+\//);
+  const html = await (await fetch(baseUrl)).text();
+  assert.ok(sdkFiles.length > 0, "the SDK was downloaded");
+  for (const file of sdkFiles) assert.ok(!html.includes(file), `${file} loads after the page`);
   // The slim build only has web vitals because the extension is registered by hand.
   await waitUntil(
     () => requests.some((request) => request.pathname.endsWith("/web-vitals.js")),
     "the web-vitals extension to load",
   );
+});
+
+test("a visitor who moves on before PostHog loads keeps their campaign and the right pages", {
+  timeout: 30_000,
+}, async (t) => {
+  const { page, events } = await posthogPage(t);
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  let heldFiles = 0;
+  await page.route(`${baseUrl}/_next/**/*.js`, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes("web-vitals")) {
+      heldFiles += 1;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  await page.goto(`${baseUrl}/?utm_source=github&secret=abc123`, { waitUntil: "load" });
+  await waitUntil(() => heldFiles > 0, "the SDK to be requested");
+  await page.evaluate(() => {
+    const github = document.querySelector('header a[href^="https://github.com/"]');
+    github.addEventListener("click", (event) => event.preventDefault());
+    github.click();
+  });
+  const href = await page.locator('main a[href^="/projects/"]').first().getAttribute("href");
+  await page.locator(`main a[href="${href}"]`).first().click();
+  await page.waitForURL(`${baseUrl}${href}`);
+  release();
+
+  // They can go out in separate requests, so the order they arrive in isn't fixed.
+  const seen = () =>
+    events
+      .filter(({ event }) => event === "$pageview" || event === "cta activated")
+      .map(({ event, properties }) => `${event} ${properties.path} ${properties.utm_source}`);
+  await waitUntil(() => seen().length >= 3, "the held events");
+  assert.deepEqual(
+    seen().sort(),
+    ["$pageview / github", `$pageview ${href} github`, "cta activated / github"].sort(),
+  );
+  assert.doesNotMatch(JSON.stringify(events), /secret=|abc123/);
 });
 
 test("PostHog sends the destination path on client navigation and on Back", {
@@ -1436,7 +1489,7 @@ for (const [signal, label] of [
   ["dnt", "Do Not Track"],
 ]) {
   test(`PostHog stays silent under ${label}`, { timeout: 30_000 }, async (t) => {
-    const { page, requests, events } = await posthogPage(t, { privacy: signal });
+    const { page, requests, events, sdkFiles } = await posthogPage(t, { privacy: signal });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
     await page.evaluate(() =>
       document.addEventListener("click", (event) => event.preventDefault()),
@@ -1457,5 +1510,6 @@ for (const [signal, label] of [
     await page.waitForLoadState("networkidle");
     assert.deepEqual(requests, []);
     assert.deepEqual(events, []);
+    assert.deepEqual(sdkFiles, []);
   });
 }

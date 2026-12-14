@@ -39,8 +39,8 @@ the testable `.ts` and `.mjs` source drops below the floors in `frontend/.c8rc.j
 no test imports counts as 0%.
 
 The `Mutation testing` workflow runs Stryker weekly and on demand, in one job, against the
-PostHog privacy, support, CSP and subscribe modules. Each target fails below its own floor.
-Locally, run `npm run test:mutation` in `frontend/` for all four, or `npm run test:mutation -- posthog`
+PostHog privacy, analytics loading, support, CSP, subscribe and search metadata modules. Each target fails below its own floor.
+Locally, run `npm run test:mutation` in `frontend/` for all six, or `npm run test:mutation -- posthog`
 for one. Targets and floors live in `frontend/stryker.config.mjs`.
 
 Renovate (`renovate.json`) opens dependency PRs into `dev` once a week. The CI image and
@@ -60,6 +60,16 @@ the CSP is one static policy whose `script-src` hashes each inline script. Next 
 per-build inline scripts into every page, so `csp-adapter.mjs` computes the hashes in
 `next build` and fills them in before delegating to Vercel's build adapter. Check the theme toggle and specimen plates when changing scripts,
 headers or rendering.
+
+A project page is put together from a few files in `frontend/lib/`:
+
+- `site-config.ts` has the name, description, license and language.
+- `specimens.ts` has the field notes, repo and docs links, and the "Runs on" line. The
+  Releases button comes from the repo link. When a project changes what it needs to run,
+  update its line here too.
+- `screenshots.ts` has the screenshot's height and alt text. The images go in
+  `frontend/public/shots/` as `<slug>-800.webp` and `<slug>-1600.webp`. Only use ones the
+  project already publishes, with demo data in them.
 
 Analytics uses the shared CodesWhat Public Websites PostHog project through
 `e.codeswhat.com`, with the existing cookieless sanitizer. Local

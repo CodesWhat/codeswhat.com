@@ -26,6 +26,8 @@ decides what may be sent. Anything not on its list is dropped.
   types and web vitals, plus the referring site's domain and a few UTM labels. It never
   sends email addresses, other query strings or page addresses we haven't listed.
 - There are no cookies, stored IDs, automatic click tracking or session recordings.
-- Visitors with Do Not Track or Global Privacy Control turned on send nothing.
+- It loads after the page does, so a visit that ends before then isn't counted.
+- Visitors with Do Not Track or Global Privacy Control turned on send nothing, and PostHog
+  isn't downloaded for them.
 
 Adding an event means adding it to that list, with tests.
