@@ -1,0 +1,24 @@
+{
+  "all": true,
+  "src": ["."],
+  "extension": [".ts", ".mjs"],
+  "include": [
+    "lib/**/*.ts",
+    "app/api/**/*.ts",
+    "components/**/*.ts",
+    "csp-adapter.mjs",
+    "instrumentation-client.ts"
+  ],
+  "exclude": [
+    "**/*.d.ts",
+    "components/catalogue/sprites.ts",
+    "components/studio/collisionContext.ts",
+    "components/studio/balloons/types.ts"
+  ],
+  "reporter": ["text", "json-summary"],
+  "reports-dir": "coverage",
+  "check-coverage": true,
+  "lines": 93,
+  "branches": 95,
+  "functions": 88
+}

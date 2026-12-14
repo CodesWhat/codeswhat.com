@@ -149,14 +149,10 @@ jobs:
         run: npm run type-check
       - name: Verify workflow event boundaries
         run: node --test test/workflow.test.mjs
-      - name: Run scene tests
-        run: npm run test:scene
-      - name: Run PostHog contracts
-        run: npm run test:posthog
-      - name: Run support contracts
-        run: npm run test:support
-      - name: Run subscribe verification contracts
-        run: npm run test:subscribe
+      - name: Run unit suites with the coverage floor
+        # Runs the scene, PostHog, support and subscribe suites once. A failing test prints
+        # its own node:test output; the floor in frontend/.c8rc.json fails the step after.
+        run: npm run test:coverage
       - name: Build production app
         # Fixtures for the browser checks live in scripts/build-test.mjs. Real keys live only in Vercel.
         run: npm run build:test
