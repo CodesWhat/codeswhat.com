@@ -26,7 +26,7 @@ after the page finishes loading. With either one on, there shouldn't be any. The
 reads the setting when it loads, so reload after changing it. The console should show no CSP
 errors.
 
-CI (`.github/workflows/website.yml`, `tests` job) runs `test:posthog`, builds with `build:test`,
+CI (`.github/workflows/website.yml`, `tests` job) runs the unit suites, builds with `build:test`,
 then runs `test:posthog:browser` against an isolated local production server and
 `test:browser:all` on Chromium, Firefox and WebKit. The response contract starts and
 stops its own server, or uses the one at `POSTHOG_BROWSER_BASE_URL`;
