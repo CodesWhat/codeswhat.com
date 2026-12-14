@@ -242,6 +242,8 @@ test("inlineScripts skips data blocks, external scripts and empty bodies, and ke
     '<script type="application/ld+json">{"a":1}</script>',
     '<script type="importmap">{}</script>',
     '<script type="text/plain">x</script>',
+    "<script type=application/json>{}</script>",
+    '<script type = "application/json">{}</script>',
     '<script src="/a.js"></script>',
     '<script src ="/b.js">ignored()</script>',
     '<script async src= "/c.js">ignored()</script>',
