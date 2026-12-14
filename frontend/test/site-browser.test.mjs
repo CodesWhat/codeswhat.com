@@ -703,13 +703,15 @@ test("an address typed before hydration is still submitted", {
 test("the page doesn't jump when the web fonts replace the fallback fonts", {
   timeout: 40_000,
 }, async (t) => {
-  // Firefox won't use another @font-face while one is loading, and WebKit on Linux can't find
-  // the italic stand-in by name, so only the nav is checked there.
+  // Firefox paints plain Times before it can use another @font-face, and WebKit on Linux can't
+  // find the italic stand-in by name, so only the nav is checked there.
   const serifHolds =
     engineName === "chromium" || (engineName === "webkit" && process.platform === "darwin");
   const cases = [
     { path: "/", width: 390 },
     { path: "/support", width: 390 },
+    { path: "/support", width: 375 },
+    { path: "/support", width: 768 },
     ...(serifHolds
       ? [
           { path: "/", width: 360 },

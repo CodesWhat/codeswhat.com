@@ -84,6 +84,10 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  /* The logo's width in Instrument Serif. A wider stand-in font spills into the gap instead of
+     wrapping the nav, which moved the whole page when the real font arrived. */
+  width: 5.56em;
+  white-space: nowrap;
 }
 .brand em,
 .wordmark em {
