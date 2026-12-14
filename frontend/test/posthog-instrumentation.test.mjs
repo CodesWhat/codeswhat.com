@@ -400,6 +400,17 @@ test("a navigation to any address sends at most one known path", async () => {
   const address = fc.oneof(
     text,
     fc.webUrl({ withQueryParameters: true, withFragments: true }),
+    // The same host on another scheme or port is still another site.
+    fc
+      .tuple(
+        fc.constantFrom(
+          "https://codeswhat.com",
+          "http://codeswhat.com",
+          "https://codeswhat.com:8443",
+        ),
+        fc.constantFrom(...ALLOWED_ROUTES),
+      )
+      .map(([origin, route]) => origin + route),
     fc.tuple(fc.constantFrom(...ALLOWED_ROUTES), text).map(([route, rest]) => `${route}${rest}`),
     fc
       .tuple(fc.constantFrom("//", "https:", "javascript:", "data:", "\\\\", "http://["), text)
