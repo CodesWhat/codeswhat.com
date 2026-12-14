@@ -708,9 +708,11 @@ test("a signup request that never answers times out and the form can retry", {
   });
   await page.clock.install();
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  // The deadline is armed just before the POST, so don't move the clock until it's out.
+  const posted = page.waitForRequest("**/api/subscribe", { timeout: 5_000 });
   await signup(page);
+  await posted;
   await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
-  await page.waitForFunction(() => document.querySelector("form button")?.disabled === true);
   await page.clock.fastForward(16_000);
   await page.getByRole("alert").filter({ hasText: "That took too long" }).waitFor({
     timeout: 5_000,
