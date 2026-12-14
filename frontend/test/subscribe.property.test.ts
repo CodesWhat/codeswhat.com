@@ -275,7 +275,10 @@ test("EmailOctopus error bodies map by status, never 500, and never reach the cl
       } catch {}
       if (status === 409 || duplicateByTitle(parsed)) {
         assert.equal(response.status, 200, `${status} ${body}`);
-        assert.equal(typeof JSON.parse(text).message, "string");
+        const reply = JSON.parse(text);
+        assert.equal(reply.duplicate, true);
+        assert.equal(typeof reply.message, "string");
+        assert.deepEqual(Object.keys(reply).sort(), ["duplicate", "message"]);
       } else {
         const unavailable = status >= 500 || [401, 403, 404, 429].includes(status);
         assert.equal(response.status, unavailable ? 503 : 502, `${status} ${body}`);

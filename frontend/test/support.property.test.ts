@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
+import { BASE_URL } from "../lib/site-config.ts";
 import { supportLinksFrom, TIERS, tiersWith, validLink } from "../lib/support.ts";
 
 // Property tests for the support-link parser. CODESWHAT_SUPPORT_LINKS is an env
@@ -66,6 +67,44 @@ test("validLink only accepts plain https Stripe Payment Links and never throws",
   );
   assert.equal(validLink("https://buy.stripe.com:8443/x"), false);
   assert.equal(validLink("https://buy.stripe.com/b/abc"), true);
+});
+
+test("an accepted link still resolves to a Stripe host against the site's own base URL", () => {
+  const messySchemes = fc.constantFrom(
+    "https://",
+    "HTTPS://",
+    "https:/",
+    "https:",
+    "https:\\\\",
+    "https:\\/",
+    "https:/\\",
+    " https://",
+    "\thttps://",
+    "\nhttps://",
+    "//",
+    "",
+  );
+  const messy = fc
+    .tuple(
+      messySchemes,
+      fc.constantFrom("buy.stripe.com", "donate.stripe.com", "evil.example", "BUY.STRIPE.COM"),
+      fc.constantFrom("/x", "/b/abc", "\\x", "/", "", "?q=1"),
+      fc.constantFrom("", " ", "\n"),
+    )
+    .map(([scheme, hostname, path, tail]) => `${scheme}${hostname}${path}${tail}`);
+  const page = `${BASE_URL}/support`;
+  fc.assert(
+    fc.property(fc.oneof(messy, urlLike, fc.string()), (value) => {
+      if (!validLink(value)) return;
+      const resolved = new URL(value, page);
+      assert.ok(
+        STRIPE_HOSTS.has(resolved.hostname),
+        `${JSON.stringify(value)} -> ${resolved.href}`,
+      );
+      assert.equal(resolved.href, new URL(value).href);
+    }),
+    { numRuns: 2000 },
+  );
 });
 
 test("supportLinksFrom never throws, emits only known tier ids and safe links", () => {

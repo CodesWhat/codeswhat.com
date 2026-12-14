@@ -657,6 +657,107 @@ test("a network failure shows an error and recovers", {
   assert.equal(calls, 2);
 });
 
+const DUPLICATE_MESSAGE =
+  "That address has signed up before, so we won't send another email. Check your inbox and spam for the first one, or write to hello@codeswhat.com.";
+
+test("an address already on the list is not told a new email is coming", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "pass");
+  await page.route("**/api/subscribe", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ message: DUPLICATE_MESSAGE, duplicate: true }),
+    }),
+  );
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await signup(page);
+  const note = page.getByRole("status").filter({ hasText: "signed up before" });
+  await note.waitFor({ timeout: 5_000 });
+  assert.equal((await note.textContent()).trim(), DUPLICATE_MESSAGE);
+  assert.equal(await page.getByText("Check your inbox to find out").count(), 0);
+  const done = page.getByRole("button", { name: "Already signed up" });
+  assert.equal(await done.isDisabled(), true, "the form stays finished");
+  assert.equal(await page.getByRole("button", { name: "Subscribed" }).count(), 0);
+  assert.equal(await note.getAttribute("data-state"), "success");
+  const overflow = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    form: (() => {
+      const form = document.querySelector("form");
+      return form.scrollWidth - form.clientWidth;
+    })(),
+  }));
+  assert.deepEqual(overflow, { page: 0, form: 0 }, "no horizontal scroll at 320px");
+});
+
+test("a signup request that never answers times out and the form can retry", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "pass");
+  let calls = 0;
+  await page.route("**/api/subscribe", (route) => {
+    calls += 1;
+    if (calls === 1) return new Promise(() => {});
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "ok" }),
+    });
+  });
+  await page.clock.install();
+  await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  await signup(page);
+  await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => document.querySelector("form button")?.disabled === true);
+  await page.clock.fastForward(16_000);
+  await page.getByRole("alert").filter({ hasText: "That took too long" }).waitFor({
+    timeout: 5_000,
+  });
+  const submit = page.getByRole("button", { name: "Notify me" });
+  assert.equal(await submit.isEnabled(), true);
+  await submit.click();
+  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  assert.equal(calls, 2);
+});
+
+test("a response whose body stalls after the headers times out too", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "pass");
+  // Playwright's route.fulfill can't hold a body open, so the page's fetch is swapped
+  // for one that answers with headers and a stream that only ends if the request aborts.
+  await page.addInitScript(() => {
+    const real = window.fetch.bind(window);
+    window.__stalledBodies = 0;
+    window.fetch = (input, init) => {
+      if (!String(input?.url ?? input).includes("/api/subscribe")) return real(input, init);
+      window.__stalledBodies += 1;
+      const body = new ReadableStream({
+        start(controller) {
+          init?.signal?.addEventListener("abort", () =>
+            controller.error(new DOMException("aborted", "AbortError")),
+          );
+        },
+      });
+      return Promise.resolve(
+        new Response(body, { status: 200, headers: { "content-type": "application/json" } }),
+      );
+    };
+  });
+  await page.clock.install();
+  await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  await signup(page);
+  await page.waitForFunction(() => window.__stalledBodies === 1);
+  await page.clock.fastForward(16_000);
+  await page.getByRole("alert").filter({ hasText: "That took too long" }).waitFor({
+    timeout: 5_000,
+  });
+  assert.equal(await page.getByText("Check your inbox").count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Notify me" }).isEnabled(), true);
+});
+
 test("a rejected verification shows an error and resets the widget for another try", {
   timeout: 20_000,
 }, async (t) => {
