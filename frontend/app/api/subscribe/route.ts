@@ -209,6 +209,13 @@ async function verifyChallenge(
   }
 }
 
+// The error body is third-party JSON of any shape; only a string title can mark a duplicate.
+function isDuplicateTitle(data: unknown): boolean {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) return false;
+  const title = (data as { title?: unknown }).title;
+  return typeof title === "string" && title.includes("already exists");
+}
+
 function isCrossSite(request: Request): boolean {
   if (request.headers.get("sec-fetch-site") === "cross-site") {
     return true;
@@ -339,7 +346,7 @@ export async function POST(request: Request) {
 
     // EmailOctopus API v2 endpoint
     let response: Response;
-    let data: { title?: string } | null;
+    let data: unknown;
     try {
       response = await fetch(
         `https://api.emailoctopus.com/lists/${process.env.EMAILOCTOPUS_LIST_ID}/contacts`,
@@ -377,7 +384,7 @@ export async function POST(request: Request) {
     // Handle EmailOctopus API responses
     if (!response.ok) {
       // Check for duplicate subscriber error
-      if (response.status === 409 || data?.title?.includes("already exists")) {
+      if (response.status === 409 || isDuplicateTitle(data)) {
         return NextResponse.json(
           { message: "Hey, you're already on the list! 🎉 No FOMO here." },
           { status: 200 },

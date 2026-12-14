@@ -80,7 +80,7 @@ export const GITHUB_SPONSORS_URL = "https://github.com/sponsors/CodesWhat";
 
 const STRIPE_HOSTS = new Set(["buy.stripe.com", "donate.stripe.com"]);
 
-/** True only for an https Stripe Payment Link with a real path and no credentials. */
+/** True only for an https Stripe Payment Link with a real path, no credentials and no explicit port. */
 export function validLink(value: unknown): value is string {
   if (typeof value !== "string") return false;
   let url: URL;
@@ -94,6 +94,7 @@ export function validLink(value: unknown): value is string {
     STRIPE_HOSTS.has(url.hostname) &&
     url.username === "" &&
     url.password === "" &&
+    url.port === "" &&
     url.pathname.length > 1
   );
 }
