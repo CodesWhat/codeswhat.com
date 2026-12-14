@@ -20,6 +20,7 @@ import { buildSecurityTxt } from "../lib/security-txt.ts";
 import { BASE_URL, PROJECTS, SITE_CONFIG } from "../lib/site-config.ts";
 import { SPECIMENS } from "../lib/specimens.ts";
 import {
+  GITHUB_SPONSORS_URL,
   SYSTEMA,
   supportCtaId,
   supportLinksFrom,
@@ -308,4 +309,35 @@ test("Conga Crawler links to its released App Store listing without private link
   assert.ok(entry.includes(s.site));
   assert.doesNotMatch(entry, /Coming soon/);
   assert.doesNotMatch(entry, /github.com|testflight.apple.com/);
+});
+
+test("validLink needs a real string, so a coercible object or a password-only URL fails", () => {
+  assert.equal(validLink({ toString: () => good }), false);
+  assert.equal(validLink([good]), false);
+  assert.equal(validLink("https://:secret@buy.stripe.com/test_abc123"), false);
+  assert.equal(validLink("https://user:secret@buy.stripe.com/test_abc123"), false);
+});
+
+test("supportLinksFrom says why it dropped each input", () => {
+  const warnings: string[] = [];
+  const warn = (message: string) => warnings.push(message);
+
+  supportLinksFrom("{bad", warn);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /not valid JSON/);
+
+  warnings.length = 0;
+  supportLinksFrom("[]", warn);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /must be a JSON object/);
+
+  warnings.length = 0;
+  supportLinksFrom(JSON.stringify({ nope: good, [TIERS[0].id]: "http://example.com/x" }), warn);
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /unknown tier id "nope"/);
+  assert.match(warnings[1], /invalid link for "monthly-5"/);
+});
+
+test("the GitHub Sponsors URL points at the CodesWhat org", () => {
+  assert.equal(GITHUB_SPONSORS_URL, "https://github.com/sponsors/CodesWhat");
 });

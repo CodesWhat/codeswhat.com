@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -208,6 +208,290 @@ export default {
   );
   assert.equal(ctx.seen.size, Buffer.byteLength(ctx.seen.html, "utf8"));
   assert.match(ctx.seen.csp, /^script-src 'sha256-[A-Za-z0-9+/=]+'$/);
+});
+
+test("inlineScripts keeps classic and module scripts whatever the type quoting or case", () => {
+  const html = [
+    "<script>none()</script>",
+    '<script type="">empty()</script>',
+    '<script type="text/javascript">text()</script>',
+    '<script type="application/javascript">app()</script>',
+    '<script type="module">dq()</script>',
+    "<script type='module'>sq()</script>",
+    "<script type=module>bare()</script>",
+    '<script type=" Module ">padded()</script>',
+    '<script type="TEXT/JAVASCRIPT">upper()</script>',
+    '<script id="a" type = "module">spaced()</script>',
+  ].join("");
+  assert.deepEqual(inlineScripts(html), [
+    "none()",
+    "empty()",
+    "text()",
+    "app()",
+    "dq()",
+    "sq()",
+    "bare()",
+    "padded()",
+    "upper()",
+    "spaced()",
+  ]);
+});
+
+test("inlineScripts skips data blocks, external scripts and empty bodies, and keeps whole bodies", () => {
+  const html = [
+    '<script type="application/ld+json">{"a":1}</script>',
+    '<script type="importmap">{}</script>',
+    '<script type="text/plain">x</script>',
+    '<script src="/a.js"></script>',
+    '<script src ="/b.js">ignored()</script>',
+    '<script async src= "/c.js">ignored()</script>',
+    "<script></script>",
+    "<script>\n  const a = 1;\n  go(a)\n</script>",
+  ].join("");
+  assert.deepEqual(inlineScripts(html), ["\n  const a = 1;\n  go(a)\n"]);
+});
+
+test("mergeFlightScripts leaves an unterminated trailing push exactly as it was", () => {
+  const html = `<html>${push("a")}<script>self.__next_f.push([1,"b"]`;
+  assert.equal(mergeFlightScripts(html), html);
+});
+
+const scratchOutputs = (dirName) => {
+  const work = mkdtempSync(join(tmpdir(), dirName));
+  const write = (name, content) => {
+    const file = join(work, name);
+    writeFileSync(file, content);
+    return file;
+  };
+  return { work, write };
+};
+
+test("collectHashes counts a prerender's own pathname and only real HTML files", () => {
+  const { work, write } = scratchOutputs("csp-cover-");
+  try {
+    const page = write("p.html", "<html><script>pageOne()</script></html>");
+    const stat = write("s.html", "<html><script>staticOne()</script></html>");
+    const text = write("robots.txt", "not html <script>never()</script>");
+    const { list, pages } = collectHashes({
+      prerenders: [prerender("/p/x", "/p/[slug]", page)],
+      staticFiles: [
+        { pathname: "/static", filePath: stat },
+        { pathname: "/robots.txt", filePath: text },
+      ],
+      appPages: [{ pathname: "/p/x" }, { pathname: "/static" }, { pathname: "/robots.txt" }],
+    });
+    assert.equal(pages, 2);
+    assert.equal(list.length, 2);
+
+    assert.throws(
+      () =>
+        collectHashes({
+          prerenders: [
+            prerender("/", "/", page),
+            prerender("/data", "/data", write("d.json", "{}")),
+          ],
+          staticFiles: [],
+          appPages: [{ pathname: "/" }, { pathname: "/data" }],
+        }),
+      /not prerendered: \/data/,
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("collectHashes covers /_not-found only through the static /404 page", () => {
+  const { work, write } = scratchOutputs("csp-404-");
+  try {
+    const home = write("home.html", "<html><script>home()</script></html>");
+    const notFound = write("404.html", "<html><script>missing()</script></html>");
+    const outputs = (staticFiles) => ({
+      prerenders: [prerender("/", "/", home)],
+      staticFiles,
+      appPages: [{ pathname: "/" }, { pathname: "/_not-found" }],
+    });
+    assert.equal(collectHashes(outputs([{ pathname: "/404", filePath: notFound }])).pages, 2);
+    assert.throws(() => collectHashes(outputs([])), /not prerendered: \/_not-found/);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("collectHashes names every offender and refuses empty or script-less builds", () => {
+  const { work, write } = scratchOutputs("csp-fail-");
+  try {
+    const home = write("home.html", "<html><script>home()</script></html>");
+    const bare = write("bare.html", "<html>no scripts</html>");
+    assert.throws(
+      () =>
+        collectHashes({
+          prerenders: [prerender("/a", "/a", undefined), prerender("/b", "/b", undefined)],
+          staticFiles: [],
+          appPages: [],
+        }),
+      /no HTML to hash: \/a, \/b$/,
+    );
+    assert.throws(
+      () =>
+        collectHashes({
+          prerenders: [prerender("/", "/", home)],
+          staticFiles: [],
+          appPages: [{ pathname: "/live" }, { pathname: "/other" }],
+        }),
+      /not prerendered: \/live, \/other$/,
+    );
+    assert.throws(
+      () => collectHashes({ prerenders: [], staticFiles: [], appPages: [] }),
+      /no prerendered HTML files/,
+    );
+    assert.throws(
+      () =>
+        collectHashes({
+          prerenders: [prerender("/", "/", bare)],
+          staticFiles: [],
+          appPages: [{ pathname: "/" }],
+        }),
+      /no inline scripts found/,
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+const buildContext = (work, write, { routing, manifest, outputs }) => {
+  const distDir = join(work, "dist");
+  mkdirSync(distDir, { recursive: true });
+  writeFileSync(join(distDir, "routes-manifest.json"), manifest ?? `{"csp":"${PLACEHOLDER}"}`);
+  return {
+    distDir,
+    routing,
+    outputs: outputs ?? {
+      prerenders: [prerender("/", "/", write("home.html", "<html><script>home()</script></html>"))],
+      staticFiles: [],
+      appPages: [{ pathname: "/" }],
+    },
+  };
+};
+
+test("onBuildComplete fills only the placeholder header and leaves other headers and routes alone", async () => {
+  const { work, write } = scratchOutputs("csp-headers-");
+  try {
+    const headers = {
+      "x-frame-options": "DENY",
+      "x-list": ["a", "b"],
+      "x-count": 3,
+      "content-security-policy": `script-src ${PLACEHOLDER}`,
+    };
+    const ctx = buildContext(work, write, {
+      routing: {
+        beforeMiddleware: [{ src: "/no-headers" }, { headers }],
+        notAList: { headers: { ignored: PLACEHOLDER } },
+      },
+    });
+    await adapter.onBuildComplete(ctx);
+    assert.match(headers["content-security-policy"], /^script-src 'sha256-[A-Za-z0-9+/=]+'$/);
+    assert.equal(headers["x-frame-options"], "DENY");
+    assert.deepEqual(headers["x-list"], ["a", "b"]);
+    assert.equal(headers["x-count"], 3);
+    assert.equal(ctx.routing.notAList.headers.ignored, PLACEHOLDER);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("onBuildComplete requires the placeholder exactly once in the routing headers and the manifest", async () => {
+  const { work, write } = scratchOutputs("csp-count-");
+  try {
+    const withHeaders = (list, manifest) =>
+      buildContext(work, write, { routing: { beforeMiddleware: list }, manifest });
+    const csp = () => ({ headers: { "content-security-policy": `script-src ${PLACEHOLDER}` } });
+    await assert.rejects(
+      adapter.onBuildComplete(withHeaders([csp(), csp()])),
+      /one routing header, found 2/,
+    );
+    await assert.rejects(
+      adapter.onBuildComplete(withHeaders([{ headers: { "x-other": "1" } }])),
+      /one routing header, found 0/,
+    );
+    await assert.rejects(
+      adapter.onBuildComplete(withHeaders([csp()], "{}")),
+      /exactly once in routes-manifest\.json/,
+    );
+    await assert.rejects(
+      adapter.onBuildComplete(withHeaders([csp()], `${PLACEHOLDER}${PLACEHOLDER}`)),
+      /exactly once in routes-manifest\.json/,
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("only the static /404 skips merging, and unmerged prerenders keep their recorded size", async () => {
+  const { work, write } = scratchOutputs("csp-sizes-");
+  try {
+    const flight = `<html>${push("a")}${push("b")}</html>`;
+    const plain = "<html><script>plain()</script></html>";
+    const mergeable = write("static.html", flight);
+    const page = write("page.html", plain);
+    const other = write("other.html", `<html><script>other()</script></html>`);
+    const unmerged = { ...prerender("/", "/", page), htmlSize: 999 };
+    const elsewhere = { ...prerender("/o", "/o", other), htmlSize: 777 };
+    const templated = prerender("/t/[slug]", "/t/[slug]", undefined);
+    const ctx = buildContext(work, write, {
+      routing: { beforeMiddleware: [{ headers: { csp: PLACEHOLDER } }] },
+      outputs: {
+        prerenders: [unmerged, elsewhere, templated],
+        staticFiles: [{ pathname: "/static", filePath: mergeable }],
+        appPages: [{ pathname: "/" }, { pathname: "/o" }, { pathname: "/static" }],
+      },
+    });
+    await adapter.onBuildComplete(ctx);
+    assert.notEqual(readFileSync(mergeable, "utf8"), flight);
+    assert.equal(inlineScripts(readFileSync(mergeable, "utf8")).length, 1);
+    assert.equal(readFileSync(page, "utf8"), plain);
+    assert.equal(unmerged.htmlSize, 999);
+    assert.equal(elsewhere.htmlSize, 777);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("a merge only updates the size of the prerender that owns the merged file", async () => {
+  const { work, write } = scratchOutputs("csp-owner-");
+  try {
+    const flight = `<html>${push("a")}${push("b")}</html>`;
+    const file = write("owner.html", flight);
+    const other = write("other.html", "<html><script>other()</script></html>");
+    const owner = { ...prerender("/", "/", file), htmlSize: Buffer.byteLength(flight, "utf8") };
+    const bystander = { ...prerender("/o", "/o", other), htmlSize: 777 };
+    const ctx = buildContext(work, write, {
+      routing: { beforeMiddleware: [{ headers: { csp: PLACEHOLDER } }] },
+      outputs: {
+        prerenders: [prerender("/t/[slug]", "/t/[slug]", undefined), owner, bystander],
+        staticFiles: [],
+        appPages: [{ pathname: "/" }, { pathname: "/o" }],
+      },
+    });
+    await adapter.onBuildComplete(ctx);
+    assert.equal(owner.htmlSize, Buffer.byteLength(readFileSync(file, "utf8"), "utf8"));
+    assert.notEqual(owner.htmlSize, Buffer.byteLength(flight, "utf8"));
+    assert.equal(bystander.htmlSize, 777);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("without NEXT_ADAPTER_PATH there is no delegate and the config passes through", async () => {
+  const saved = process.env.NEXT_ADAPTER_PATH;
+  delete process.env.NEXT_ADAPTER_PATH;
+  try {
+    const { default: plain } = await import("../csp-adapter.mjs?no-delegate");
+    const config = { marker: true };
+    assert.equal(plain.name, "csp-hashes");
+    assert.equal(await plain.modifyConfig(config, {}), config);
+  } finally {
+    if (saved !== undefined) process.env.NEXT_ADAPTER_PATH = saved;
+  }
 });
 
 test("NEXT_ADAPTER_PATH pointing at the adapter itself does not recurse", async () => {

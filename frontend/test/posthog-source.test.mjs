@@ -65,8 +65,11 @@ test("repo-owned CI runs the website contracts and production build", async () =
   assert.match(workflow, /npm ci/);
   assert.match(workflow, /npm run lint/);
   assert.match(workflow, /npm run type-check/);
-  assert.match(workflow, /npm run test:scene/);
-  assert.match(workflow, /npm run test:posthog/);
+  // The scene and PostHog suites run in CI through the coverage script.
+  assert.match(workflow, /npm run test:coverage/);
+  const pkg = JSON.parse(await read("package.json"));
+  assert.match(pkg.scripts["test:coverage"], /npm run test:scene/);
+  assert.match(pkg.scripts["test:coverage"], /npm run test:posthog/);
   assert.match(workflow, /npm run build/);
 });
 

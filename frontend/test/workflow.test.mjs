@@ -39,8 +39,7 @@ function extractSteps(verify) {
 }
 
 const REQUIRED_RUNS = [
-  "npm run test:support",
-  "npm run test:subscribe",
+  "npm run test:coverage",
   "node --test test/workflow.test.mjs",
   "npm run test:posthog:browser",
   "npm run test:browser:all",
@@ -164,6 +163,28 @@ test("tests keeps every required verification step, unconditional and blocking",
   assert.deepEqual(verificationProblems(testsJob), []);
 });
 
+test("test:coverage runs every unit suite once and enforces the floor on unloaded files too", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const script = pkg.scripts["test:coverage"];
+  assert.match(script, /^c8 /);
+  for (const suite of ["scene", "posthog", "support", "subscribe"]) {
+    assert.equal(
+      script.split(`npm run test:${suite}`).length - 1,
+      1,
+      `test:coverage must run test:${suite} exactly once`,
+    );
+    assert.ok(pkg.scripts[`test:${suite}`], `test:${suite} must exist`);
+  }
+  const c8 = JSON.parse(readFileSync(new URL("../.c8rc.json", import.meta.url), "utf8"));
+  assert.equal(c8.all, true, "files no test imports must count as 0%");
+  assert.equal(c8["check-coverage"], true);
+  // Floors set from the 2026-12-13 baseline (94.55 lines, 96.17 branches, 89.65 functions).
+  // Raise them as coverage grows; never lower them.
+  assert.ok(c8.lines >= 93, "line floor");
+  assert.ok(c8.branches >= 95, "branch floor");
+  assert.ok(c8.functions >= 88, "function floor");
+});
+
 test("the verification guard rejects a removed step or an if:/continue-on-error: bypass", () => {
   const step = (name, run, extra = []) =>
     [
@@ -210,8 +231,8 @@ const WORKFLOW_DIR = new URL("../../.github/workflows/", import.meta.url);
 const workflowFiles = readdirSync(WORKFLOW_DIR).filter((name) => /\.ya?ml$/.test(name));
 const readWorkflow = (name) => readFileSync(new URL(name, WORKFLOW_DIR), "utf8");
 
-test("the security scanning workflows exist alongside website.yml", () => {
-  for (const name of ["website.yml", "codeql.yml"]) {
+test("the security scanning and mutation workflows exist alongside website.yml", () => {
+  for (const name of ["website.yml", "codeql.yml", "mutation.yml"]) {
     assert.ok(workflowFiles.includes(name), `${name} must exist`);
   }
 });
@@ -273,6 +294,35 @@ test("codeql.yml scans javascript-typescript and actions on push, PR and a sched
   assert.match(text, /^permissions:\n {2}contents: read$/m);
   assert.match(text, /^ {6}security-events: write$/m);
   assert.match(text, /^ {6}actions: read$/m);
+});
+
+test("mutation.yml runs weekly or on demand, never on a push or pull request, one job, no overlap", () => {
+  const text = stripComments(readWorkflow("mutation.yml"));
+  const { jobs: mutationJobs, triggers: on } = extractBlocks(text);
+  assert.deepEqual(
+    [...on.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
+    ["workflow_dispatch", "schedule"],
+  );
+  assert.doesNotMatch(text, /\b(pull_request|pull_request_target|push)\b/);
+  const crons = [...on.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map((m) => m[1]);
+  assert.equal(crons.length, 1, "exactly one schedule");
+  assert.notEqual(crons[0], "23 4 * * 1", "must not share CodeQL's slot");
+  assert.match(text, /^permissions:\n {2}contents: read$/m);
+  assert.doesNotMatch(text, /write/);
+  assert.deepEqual(
+    [...mutationJobs.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
+    ["mutation"],
+  );
+  assert.doesNotMatch(mutationJobs, /\bmatrix\b/);
+  assert.match(mutationJobs, /^ {4}runs-on: ubuntu-latest$/m);
+  assert.match(mutationJobs, /^ {4}timeout-minutes: (?:[1-9]|[1-5]\d|60)$/m);
+  assert.match(text, /^concurrency:\n {2}group: mutation\n {2}cancel-in-progress: false$/m);
+  assert.match(mutationJobs, /node-version: 24\.x/);
+  assert.match(mutationJobs, /cache: npm/);
+  assert.match(mutationJobs, /^ {8}run: npm run test:mutation$/m);
+  assert.doesNotMatch(text, /upload-artifact/);
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.match(pkg.scripts["test:mutation"], /scripts\/mutation\.mjs/);
 });
 
 test("tests downloads a pinned gitleaks binary, checks its sha256 and scans history", () => {

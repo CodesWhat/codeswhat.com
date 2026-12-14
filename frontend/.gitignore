@@ -42,3 +42,7 @@ next-env.d.ts
 
 # email subscribers
 subscribers.json
+
+# mutation testing (stryker.config.mjs): sandbox copies and per-target JSON reports
+/.stryker-tmp/
+/reports/
