@@ -71,23 +71,25 @@ test("a project page's breadcrumb goes from the homepage to the project", () => 
 
 test("llms.txt gives each project its links, and leaves out ones it doesn't have", () => {
   const text = buildLlmsTxt();
+  // One project's lines, wherever it sits in the list.
+  const entry = (name: string) => {
+    const start = text.indexOf(`- [${name}](`);
+    assert.notEqual(start, -1, name);
+    return text.slice(start).split(/\n(?=- \[|\n)/)[0];
+  };
   const drydock = specimen("drydock");
-  assert.ok(
-    text.includes(
-      [
-        `- [Drydock](https://getdrydock.com): ${drydock.about} ${drydock.license}, ${drydock.language}.`,
-        `  - Field notes: ${BASE_URL}/projects/drydock`,
-        "  - Repository: https://github.com/CodesWhat/drydock",
-        "  - Docs: https://getdrydock.com/docs",
-        "- [",
-      ].join("\n"),
-    ),
+  assert.equal(
+    entry("Drydock"),
+    [
+      `- [Drydock](https://getdrydock.com): ${drydock.about} ${drydock.license}, ${drydock.language}.`,
+      `  - Field notes: ${BASE_URL}/projects/drydock`,
+      "  - Repository: https://github.com/CodesWhat/drydock",
+      "  - Docs: https://getdrydock.com/docs",
+    ].join("\n"),
   );
-  const conga = text.slice(text.indexOf("- [Conga Crawler]"));
-  assert.match(
-    conga,
-    /^- \[Conga Crawler\][^\n]+\n {2}- Field notes: \S+\/projects\/conga-crawler\n\n/,
-  );
+  const conga = entry("Conga Crawler");
+  assert.ok(conga.includes(`${BASE_URL}/projects/conga-crawler`));
+  assert.doesNotMatch(conga, /Repository:|Docs:/);
 
   assert.ok(
     text.startsWith(`# CodesWhat\n\n> ${SITE_CONFIG.description}\n\nCodesWhat is Scott Benson`),
