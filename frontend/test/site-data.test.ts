@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
@@ -102,5 +102,24 @@ test("every listed supporter has a name, a safe link and a logo that exists", ()
   for (const { name, url } of people) {
     assert.ok(name.trim());
     if (url !== undefined) assert.equal(new URL(url).protocol, "https:", name);
+  }
+});
+
+test("every image we ship has a browser cache rule", () => {
+  const { headers } = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  const cached = headers
+    .filter((rule: { headers: { key: string; value: string }[] }) =>
+      rule.headers.some(({ key, value }) => key === "Cache-Control" && /max-age=[1-9]/.test(value)),
+    )
+    .map((rule: { source: string }) => new RegExp(`^${rule.source}$`));
+  const files = readdirSync(new URL("../public", import.meta.url), { recursive: true })
+    .map((file) => `/${file}`)
+    .filter((file) => /\.(avif|gif|ico|jpe?g|png|svg|webp)$/.test(file));
+  assert.ok(files.some((file) => file.endsWith(".webp")));
+  for (const file of files) {
+    assert.ok(
+      cached.some((source: RegExp) => source.test(file)),
+      file,
+    );
   }
 });
