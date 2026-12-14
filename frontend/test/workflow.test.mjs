@@ -279,6 +279,22 @@ test("every workflow declares least-privilege top-level permissions", () => {
   }
 });
 
+test("CI and Vercel install exactly the lockfile and run no package install scripts", () => {
+  const strict = "npm ci --ignore-scripts";
+  const vercel = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.equal(vercel.installCommand, strict);
+  const dir = new URL("../../.github/workflows/", import.meta.url);
+  const installs = readdirSync(dir).flatMap((name) =>
+    [
+      ...stripComments(readFileSync(new URL(name, dir), "utf8")).matchAll(
+        /\bnpm (?:ci|i|install)\b.*/g,
+      ),
+    ].map((m) => m[0].trim()),
+  );
+  assert.ok(installs.length >= 2);
+  assert.deepEqual([...new Set(installs)], [strict]);
+});
+
 test("codeql.yml scans javascript-typescript and actions on push, PR and a schedule", () => {
   const text = stripComments(readWorkflow("codeql.yml"));
   const on = extractBlocks(text).triggers;
