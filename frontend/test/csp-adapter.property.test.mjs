@@ -49,13 +49,31 @@ const document = fc
   )
   .map((parts) => parts.join(""));
 
-const BARE_SCRIPT = /<script>([\s\S]*?)<\/script>/g;
+const OPEN = "<script>";
+const CLOSE = "</script>";
+const isFlight = (body) => body.startsWith("self.__next_f.push(");
+
+// Splits a document into attribute-less scripts and the text between them.
+function splitBareScripts(html) {
+  const parts = [];
+  let at = 0;
+  for (;;) {
+    const start = html.indexOf(OPEN, at);
+    const end = start === -1 ? -1 : html.indexOf(CLOSE, start);
+    if (end === -1) return [...parts, { text: html.slice(at) }];
+    if (start > at) parts.push({ text: html.slice(at, start) });
+    parts.push({ body: html.slice(start + OPEN.length, end) });
+    at = end + CLOSE.length;
+  }
+}
 
 // Runs every attribute-less script in order against one fresh global, as a browser would.
 function runBareScripts(html) {
   const self = { __next_f: [] };
   const context = vm.createContext({ self });
-  for (const [, body] of html.matchAll(BARE_SCRIPT)) vm.runInContext(body, context);
+  for (const { body } of splitBareScripts(html)) {
+    if (body !== undefined) vm.runInContext(body, context);
+  }
   return JSON.stringify(self.__next_f) + JSON.stringify({ ...self, __next_f: undefined });
 }
 
@@ -83,12 +101,11 @@ test("nothing outside the merged scripts changes", () => {
     fc.property(document, (html) => {
       const merged = mergeFlightScripts(html);
       // Markup, attributed scripts and non-Flight bare scripts keep their bytes and order.
-      const keep = (text) =>
-        text.replace(BARE_SCRIPT, (script, body) =>
-          body.startsWith("self.__next_f.push(") ? "<FLIGHT>" : script,
-        );
-      const collapse = (text) => keep(text).replace(/(<FLIGHT>)+/g, "<FLIGHT>");
-      assert.equal(collapse(merged), collapse(html));
+      const collapse = (text) =>
+        splitBareScripts(text)
+          .map((part) => (part.body !== undefined && isFlight(part.body) ? "FLIGHT" : part))
+          .filter((part, index, all) => part !== "FLIGHT" || all[index - 1] !== "FLIGHT");
+      assert.deepEqual(collapse(merged), collapse(html));
     }),
     { numRuns: 1000 },
   );
@@ -98,11 +115,10 @@ test("no two adjacent Flight push scripts remain", () => {
   fc.assert(
     fc.property(document, (html) => {
       const merged = mergeFlightScripts(html);
-      for (const match of merged.matchAll(BARE_SCRIPT)) {
-        if (!match[1].startsWith("self.__next_f.push(")) continue;
-        const next = match.index + match[0].length;
-        assert.equal(merged.startsWith("<script>self.__next_f.push(", next), false);
-      }
+      const flights = splitBareScripts(merged).map(
+        ({ body }) => body !== undefined && isFlight(body),
+      );
+      assert.ok(!flights.some((is, index) => is && flights[index + 1]));
       assert.ok(merged.length <= html.length);
     }),
     { numRuns: 1000 },
