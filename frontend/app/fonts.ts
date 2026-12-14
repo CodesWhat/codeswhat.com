@@ -8,8 +8,9 @@ export const serif = Instrument_Serif({
   display: "swap",
   // The automatic fallback sizes both styles from upright Times, so the desktop headline
   // takes an extra line until the font lands. globals.css sizes each style on its own.
+  // Plain Times is last for Firefox, which skips other @font-face rules while one loads.
   adjustFontFallback: false,
-  fallback: ["Cat Serif Fallback"],
+  fallback: ["Cat Serif Fallback", "Cat Serif Fallback Noto", "Times New Roman"],
 });
 
 export const sans = Instrument_Sans({

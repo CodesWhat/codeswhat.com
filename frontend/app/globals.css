@@ -57,8 +57,9 @@ body {
 }
 
 /* Stand-ins for Instrument Serif until it loads, so headings wrap the same before and after.
-   size-adjust is the measured width of our heading text in each style against Times New Roman;
-   the overrides keep its line height. */
+   size-adjust is the measured width of our heading text in each style against the local font;
+   the overrides keep its line height. Liberation Serif is Linux's copy of Times, and Noto Serif
+   is what Android has. */
 @font-face {
   font-family: "Cat Serif Fallback";
   font-style: normal;
@@ -76,5 +77,23 @@ body {
   size-adjust: 90%;
   ascent-override: 110%;
   descent-override: 34.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Cat Serif Fallback Noto";
+  font-style: normal;
+  src: local("Noto Serif"), local("NotoSerif"), local("NotoSerif-Regular");
+  size-adjust: 70%;
+  ascent-override: 141.4%;
+  descent-override: 44.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Cat Serif Fallback Noto";
+  font-style: italic;
+  src: local("Noto Serif Italic"), local("NotoSerif-Italic");
+  size-adjust: 78.8%;
+  ascent-override: 125.6%;
+  descent-override: 39.3%;
   line-gap-override: 0%;
 }
