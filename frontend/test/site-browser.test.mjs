@@ -385,6 +385,19 @@ test("field notes show attributed README excerpts and leave unsourced examples a
   );
 });
 
+test("field notes say what a project runs on, and leave the row out for a website", {
+  timeout: 30_000,
+}, async (t) => {
+  const page = await localPage(t);
+  const row = page.locator("dl > div").filter({ has: page.getByText("Runs on", { exact: true }) });
+  await page.goto(`${baseUrl}/projects/dilated`, { waitUntil: "networkidle" });
+  assert.equal(await row.locator("dd").textContent(), "Apple silicon Macs, macOS 26 or later");
+
+  await page.goto(`${baseUrl}/projects/systema-machinae`, { waitUntil: "networkidle" });
+  assert.equal(await page.getByText("Handling", { exact: true }).count(), 1);
+  assert.equal(await row.count(), 0);
+});
+
 test("light is the default paper when the system has no dark preference", {
   timeout: 15_000,
 }, async (t) => {
@@ -434,6 +447,22 @@ test("a project page renders its specimen and unknown slugs 404", {
 // The support links are baked in at build time by `npm run build:test`
 // (scripts/build-test.mjs): monthly-5 and once-50 are the buy.stripe.com/test_* URLs
 // asserted here and monthly-10 is an insecure http link the page must drop.
+test("a project with a repository links its releases, and one without doesn't", {
+  timeout: 30_000,
+}, async (t) => {
+  const page = await localPage(t);
+  await page.goto(`${baseUrl}/projects/drydock`, { waitUntil: "networkidle" });
+  const releases = page.getByRole("link", { name: "Releases", exact: true });
+  assert.equal(
+    await releases.getAttribute("href"),
+    "https://github.com/CodesWhat/drydock/releases",
+  );
+
+  await page.goto(`${baseUrl}/projects/systema-machinae`, { waitUntil: "networkidle" });
+  assert.equal(await page.getByRole("link", { name: "Visit the site" }).count(), 1);
+  assert.equal(await releases.count(), 0);
+});
+
 test("support renders GitHub Sponsors first and the six tiers with validated links", {
   timeout: 20_000,
 }, async (t) => {
@@ -595,8 +624,22 @@ test("the page doesn't jump when the web fonts replace the fallback fonts", {
     assert.ok(held.length > 0, "the fonts were held back");
     release = true;
     await Promise.all(held.map((route) => route.continue()));
-    await page.evaluate(() => document.fonts.ready);
-    await page.waitForFunction(() => document.fonts.check('20px "Instrument Serif"'));
+    // fonts.ready and fonts.check() don't fail when a font errors, so look for the loaded
+    // faces themselves. Otherwise this would compare the fallback layout with itself.
+    await page.waitForFunction(
+      () => {
+        const loaded = [...document.fonts]
+          .filter((face) => face.status === "loaded")
+          .map((face) => `${face.family.replaceAll('"', "")} ${face.style}`);
+        return [
+          "Instrument Serif normal",
+          "Instrument Serif italic",
+          "JetBrains Mono normal",
+        ].every((face) => loaded.includes(face));
+      },
+      null,
+      { timeout: 5_000 },
+    );
     const after = await measure();
     for (const part of serifHolds ? ["main", "heading"] : ["main"]) {
       assert.ok(

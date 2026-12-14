@@ -5,7 +5,8 @@ This folder contains development documentation for the CodesWhat frontend.
 ## Contents
 
 - **[Development setup and checks](../README.md#development)** - Install, run and verify the site
-- **[Future sections](FUTURE_SECTIONS.md)** - Planned site sections
+- **[SEO and analytics](SEO.md)** - What's set up and where it lives
+- **[Roadmap](../ROADMAP.md)** - Open ideas for the site
 
 ## Quick Links
 
