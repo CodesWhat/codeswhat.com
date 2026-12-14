@@ -786,6 +786,42 @@ test("the page doesn't jump when the web fonts replace the fallback fonts", {
   }
 });
 
+test("the header doesn't overlap when a visitor spaces out the text", {
+  timeout: 20_000,
+}, async (t) => {
+  const page = await localPage(t);
+  await page.goto(`${baseUrl}/support`);
+  await page.evaluate(() => document.fonts.ready);
+  // The spacing WCAG 1.4.12 says a page has to survive.
+  await page.addStyleTag({
+    content: "* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }",
+  });
+  for (const width of [320, 360, 375, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const overlaps = await page.evaluate(() => {
+      const text = (element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect();
+      };
+      const header = document.querySelector("header");
+      const logo = text(header.querySelector("a[href='/']"));
+      return [...header.querySelectorAll("nav a, button")]
+        .filter((element) => {
+          const box = element.matches("button") ? element.getBoundingClientRect() : text(element);
+          return (
+            box.left < logo.right &&
+            box.right > logo.left &&
+            box.top < logo.bottom &&
+            box.bottom > logo.top
+          );
+        })
+        .map((element) => element.textContent);
+    });
+    assert.deepEqual(overlaps, [], `at ${width}px`);
+  }
+});
+
 test("with JavaScript off, submitting the signup never puts the address in the URL", {
   timeout: 20_000,
 }, async (t) => {
