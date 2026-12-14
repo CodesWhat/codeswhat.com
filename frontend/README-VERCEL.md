@@ -141,7 +141,7 @@ The `vercel.json` file includes:
 
 ## Monitoring
 
-1. Review the shared PostHog project for pageviews, approved GitHub CTA events, and web vitals.
+1. Review the shared PostHog project for pageviews, approved CTA clicks, newsletter results, client errors and web vitals.
 2. Set up alerts for function errors.
 
 ## Troubleshooting
