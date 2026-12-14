@@ -97,7 +97,7 @@ const FIELD: Record<string, Field> = {
   idlescreen: {
     latin: "Cathodus somnians",
     habitat: "Any Mac left alone long enough",
-    diet: "Idle time, served as 19 procedural patterns",
+    diet: "Idle time, served as procedural patterns",
     temperament: "Dreams in monospace.",
     marks:
       "A silver CRT with a green ghost on it, split into red and blue. Do not adjust your set.",
@@ -108,7 +108,7 @@ const FIELD: Record<string, Field> = {
   },
   careerrat: {
     latin: "Rattus laborans",
-    habitat: "A browser tab and your own AI CLI",
+    habitat: "A terminal window and your own AI CLI",
     diet: "Job listings, resumes, interview notes",
     temperament: "Overqualified. Applying anyway.",
     marks: "Grey rat, blue tie, brown briefcase, both eyes X'd out. Job hunting does that.",
