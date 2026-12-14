@@ -114,6 +114,16 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
                     Repository
                   </a>
                 ) : null}
+                {s.repo ? (
+                  <a
+                    className={styles.btnLine}
+                    href={`${s.repo}/releases`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Releases
+                  </a>
+                ) : null}
                 {s.docs ? (
                   <a
                     className={styles.btnLine}

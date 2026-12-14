@@ -434,6 +434,22 @@ test("a project page renders its specimen and unknown slugs 404", {
 // The support links are baked in at build time by `npm run build:test`
 // (scripts/build-test.mjs): monthly-5 and once-50 are the buy.stripe.com/test_* URLs
 // asserted here and monthly-10 is an insecure http link the page must drop.
+test("a project with a repository links its releases, and one without doesn't", {
+  timeout: 30_000,
+}, async (t) => {
+  const page = await localPage(t);
+  await page.goto(`${baseUrl}/projects/drydock`, { waitUntil: "networkidle" });
+  const releases = page.getByRole("link", { name: "Releases", exact: true });
+  assert.equal(
+    await releases.getAttribute("href"),
+    "https://github.com/CodesWhat/drydock/releases",
+  );
+
+  await page.goto(`${baseUrl}/projects/systema-machinae`, { waitUntil: "networkidle" });
+  assert.equal(await page.getByRole("link", { name: "Visit the site" }).count(), 1);
+  assert.equal(await releases.count(), 0);
+});
+
 test("support renders GitHub Sponsors first and the six tiers with validated links", {
   timeout: 20_000,
 }, async (t) => {
