@@ -22,8 +22,9 @@ initialization worked.
 Check the live site in a normal browser. Vercel's bot check answers curl and automated
 browsers with a 429, so the PostHog response contract can't run against it. With Global
 Privacy Control and Do Not Track off, requests to `e.codeswhat.com` should start shortly
-after the page finishes loading. With either one on, there shouldn't be any. The console
-should show no CSP errors.
+after the page finishes loading. With either one on, there shouldn't be any. The page
+reads the setting when it loads, so reload after changing it. The console should show no CSP
+errors.
 
 CI (`.github/workflows/website.yml`, `tests` job) runs `test:posthog`, builds with `build:test`,
 then runs `test:posthog:browser` against an isolated local production server and
