@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
+import fc from "fast-check";
+import { ALLOWED_ROUTES, sanitizeEvent, UTM_MEDIUMS, UTM_SOURCES } from "../lib/posthog-privacy.ts";
 
 // Runs the real instrumentation-client.ts and real privacy helpers. Only the
 // posthog-js SDK is replaced, by a recorder on globalThis.
@@ -344,4 +346,90 @@ test("the landing page's campaign labels survive a navigation before the SDK loa
     utm_medium: "social",
     utm_campaign: "launch",
   });
+});
+
+const LABELS = ["utm_source", "utm_medium", "utm_campaign"];
+const text = fc.string({ unit: "binary", maxLength: 60 });
+
+test("whatever is in the landing address, only known campaign labels can be sent", async () => {
+  const label = fc.constantFrom(...LABELS, "utm_term", "UTM_SOURCE", "gclid", "email", "__proto__");
+  const value = fc.oneof(
+    text,
+    fc.constantFrom(...UTM_SOURCES, ...UTM_MEDIUMS, "launch-2026", "a@b.c", ""),
+  );
+  await fc.assert(
+    fc.asyncProperty(fc.array(fc.tuple(label, value), { maxLength: 8 }), async (pairs) => {
+      const { registered } = await load({
+        href: `https://codeswhat.com/?${new URLSearchParams(pairs)}`,
+      });
+      // The first one wins when a label repeats, and an empty one counts as missing.
+      const expected = {};
+      for (const name of LABELS) {
+        const first = pairs.find(([key]) => key === name)?.[1].toWellFormed();
+        if (first) expected[name] = first;
+      }
+      assert.deepEqual(registered, expected);
+
+      const sent = sanitizeEvent({
+        event: "$pageview",
+        properties: {
+          token: "phc_testproject123",
+          $cookieless_mode: true,
+          $process_person_profile: false,
+          $raw_user_agent: "Mozilla/5.0 (Property Fixture)",
+          $host: "codeswhat.com",
+          path: "/",
+          ...registered,
+        },
+        timestamp: new Date(),
+        uuid: "018f3b5e-7a3c-7c3e-8a1b-2c3d4e5f6a7b",
+      });
+      assert.ok(sent);
+      const { utm_source, utm_medium, utm_campaign } = sent.properties;
+      assert.ok(utm_source === undefined || UTM_SOURCES.includes(utm_source));
+      assert.ok(utm_medium === undefined || UTM_MEDIUMS.includes(utm_medium));
+      assert.ok(utm_campaign === undefined || /^[a-z0-9-]{1,40}$/.test(utm_campaign));
+    }),
+    { numRuns: 300 },
+  );
+});
+
+test("a navigation to any address sends at most one known path", async () => {
+  const routes = [...ALLOWED_ROUTES, "/_other"];
+  const { mod, captures } = await load({ href: "https://codeswhat.com/support" });
+  const address = fc.oneof(
+    text,
+    fc.webUrl({ withQueryParameters: true, withFragments: true }),
+    // The same host on another scheme or port is still another site.
+    fc
+      .tuple(
+        fc.constantFrom(
+          "https://codeswhat.com",
+          "http://codeswhat.com",
+          "https://codeswhat.com:8443",
+        ),
+        fc.constantFrom(...ALLOWED_ROUTES),
+      )
+      .map(([origin, route]) => origin + route),
+    fc.tuple(fc.constantFrom(...ALLOWED_ROUTES), text).map(([route, rest]) => `${route}${rest}`),
+    fc
+      .tuple(fc.constantFrom("//", "https:", "javascript:", "data:", "\\\\", "http://["), text)
+      .map(([start, rest]) => start + rest),
+  );
+  fc.assert(
+    fc.property(address, fc.constantFrom("push", "replace", "traverse", undefined), (url, type) => {
+      captures.length = 0;
+      mod.onRouterTransitionStart(url, type);
+      assert.ok(captures.length <= 1);
+      if (type === "traverse") assert.equal(captures.length, 1);
+      for (const { event, properties } of captures) {
+        assert.equal(event, "$pageview");
+        assert.deepEqual(Object.keys(properties), ["path"]);
+        assert.ok(routes.includes(properties.path), properties.path);
+        const origin = URL.parse(url, "https://codeswhat.com/support")?.origin;
+        if (origin !== "https://codeswhat.com") assert.equal(properties.path, "/_other");
+      }
+    }),
+    { numRuns: 2000 },
+  );
 });
