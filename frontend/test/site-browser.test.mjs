@@ -595,8 +595,22 @@ test("the page doesn't jump when the web fonts replace the fallback fonts", {
     assert.ok(held.length > 0, "the fonts were held back");
     release = true;
     await Promise.all(held.map((route) => route.continue()));
-    await page.evaluate(() => document.fonts.ready);
-    await page.waitForFunction(() => document.fonts.check('20px "Instrument Serif"'));
+    // fonts.ready and fonts.check() don't fail when a font errors, so look for the loaded
+    // faces themselves. Otherwise this would compare the fallback layout with itself.
+    await page.waitForFunction(
+      () => {
+        const loaded = [...document.fonts]
+          .filter((face) => face.status === "loaded")
+          .map((face) => `${face.family.replaceAll('"', "")} ${face.style}`);
+        return [
+          "Instrument Serif normal",
+          "Instrument Serif italic",
+          "JetBrains Mono normal",
+        ].every((face) => loaded.includes(face));
+      },
+      null,
+      { timeout: 5_000 },
+    );
     const after = await measure();
     for (const part of serifHolds ? ["main", "heading"] : ["main"]) {
       assert.ok(
