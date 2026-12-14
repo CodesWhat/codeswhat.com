@@ -20,7 +20,7 @@
   "reporter": ["text", "json-summary"],
   "reports-dir": "coverage",
   "check-coverage": true,
-  "lines": 93,
-  "branches": 95,
-  "functions": 88
+  "lines": 98,
+  "branches": 96,
+  "functions": 97
 }
