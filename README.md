@@ -6,7 +6,8 @@ and consulting site. The deployed Next.js application lives in `frontend/`.
 ## Development
 
 Use Node.js 24. From `frontend/`, install the locked dependencies with `npm ci`
-and start the development server with `npm run dev`.
+and start the development server with `npm run dev`. CI and Vercel install with
+`npm ci --ignore-scripts`, so no dependency can run code at install time there.
 
 Existing checks are `npm run lint`, `npm run type-check`, `npm run test:scene`,
 `npm run test:posthog`, `npm run test:support` and `npm run test:subscribe`.
