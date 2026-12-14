@@ -26,8 +26,11 @@ The `Website contracts` workflow checks pull requests and pushes to `dev` and
 `main`. The test work runs in a `tests` job inside the digest-pinned Playwright
 container. A `reuse` job skips it when the exact tree already passed on a `dev`
 push, and the always-run `verify` job is the gate (the required check). CodeQL
-runs on pushes to `main`, pull requests to `main` and `dev`, and weekly. OpenSSF
-Scorecard runs on pushes to `main`, weekly and on branch protection changes.
+runs on pushes to `main`, pull requests to `main` and `dev`, and weekly.
+
+Renovate (`renovate.json`) opens dependency PRs into `dev` once a week. The CI image and
+the Biome pins update in the same PR as their packages. Playwright, `posthog-js` and major
+versions wait for approval on the Dependency Dashboard issue.
 
 ## Deployment and verification
 

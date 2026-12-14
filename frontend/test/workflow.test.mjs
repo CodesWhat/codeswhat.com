@@ -211,7 +211,7 @@ const workflowFiles = readdirSync(WORKFLOW_DIR).filter((name) => /\.ya?ml$/.test
 const readWorkflow = (name) => readFileSync(new URL(name, WORKFLOW_DIR), "utf8");
 
 test("the security scanning workflows exist alongside website.yml", () => {
-  for (const name of ["website.yml", "codeql.yml", "scorecard.yml"]) {
+  for (const name of ["website.yml", "codeql.yml"]) {
     assert.ok(workflowFiles.includes(name), `${name} must exist`);
   }
 });
@@ -264,7 +264,6 @@ test("codeql.yml scans javascript-typescript and actions on push, PR and a sched
   assert.match(on, /^ {2}push:\n {4}branches:\n {6}- main$/m);
   assert.match(on, /^ {2}pull_request:\n {4}branches:\n {6}- main\n {6}- dev$/m);
   assert.match(on, /^ {2}schedule:\n {4}- cron:/m);
-  // Scorecard's SAST check looks for a scan on each merged PR, and dev PRs are most of them.
   assert.match(
     text,
     /^concurrency:\n {2}group: codeql-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\n {2}cancel-in-progress: .*pull_request/m,
@@ -274,20 +273,6 @@ test("codeql.yml scans javascript-typescript and actions on push, PR and a sched
   assert.match(text, /^permissions:\n {2}contents: read$/m);
   assert.match(text, /^ {6}security-events: write$/m);
   assert.match(text, /^ {6}actions: read$/m);
-});
-
-test("scorecard.yml follows the OpenSSF template and publishes results", () => {
-  const text = stripComments(readWorkflow("scorecard.yml"));
-  const on = extractBlocks(text).triggers;
-  assert.match(on, /^ {2}push:\n {4}branches:\n {6}- main$/m);
-  assert.match(on, /^ {2}schedule:\n {4}- cron:/m);
-  assert.match(on, /^ {2}branch_protection_rule:/m);
-  assert.match(text, /^permissions: read-all$/m);
-  assert.match(text, /^ {6}security-events: write$/m);
-  assert.match(text, /^ {6}id-token: write$/m);
-  assert.match(text, /uses: ossf\/scorecard-action@/);
-  assert.match(text, /publish_results: true/);
-  assert.match(text, /uses: github\/codeql-action\/upload-sarif@/);
 });
 
 test("tests downloads a pinned gitleaks binary, checks its sha256 and scans history", () => {
