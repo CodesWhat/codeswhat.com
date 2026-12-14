@@ -1442,16 +1442,15 @@ test("a visitor who moves on before PostHog loads keeps their campaign and the r
   await page.waitForURL(`${baseUrl}${href}`);
   release();
 
-  await waitUntil(() => events.length >= 3, "the held events");
-  assert.deepEqual(
+  // They can go out in separate requests, so the order they arrive in isn't fixed.
+  const seen = () =>
     events
-      .slice(0, 3)
-      .map(({ event, properties }) => [event, properties.path, properties.utm_source]),
-    [
-      ["$pageview", "/", "github"],
-      ["cta activated", "/", "github"],
-      ["$pageview", href, "github"],
-    ],
+      .filter(({ event }) => event === "$pageview" || event === "cta activated")
+      .map(({ event, properties }) => `${event} ${properties.path} ${properties.utm_source}`);
+  await waitUntil(() => seen().length >= 3, "the held events");
+  assert.deepEqual(
+    seen().sort(),
+    ["$pageview / github", `$pageview ${href} github`, "cta activated / github"].sort(),
   );
   assert.doesNotMatch(JSON.stringify(events), /secret=|abc123/);
 });
