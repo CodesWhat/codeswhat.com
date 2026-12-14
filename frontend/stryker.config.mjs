@@ -6,7 +6,8 @@ const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), 
 // command that covers it: the command runs once per mutant, so extra suites cost time.
 // break = the 2026-12-13 score rounded down to a whole percent, minus 2 points for
 // timeout variation between machines (timeouts count as killed): 92.51 -> 90,
-// 100 -> 98, 97.45 -> 95, 93.21 -> 91.
+// 100 -> 98, 97.45 -> 95, 93.21 -> 91. metadata and analytics are from 2026-12-14:
+// 97.87 -> 95, 91.84 -> 89.
 export const targets = {
   posthog: {
     mutate: ["lib/posthog-privacy.ts"],
@@ -30,6 +31,19 @@ export const targets = {
     mutate: ["app/api/subscribe/route.ts"],
     command: pkg.scripts["test:subscribe"],
     break: 91,
+  },
+  metadata: {
+    // What search engines and other crawlers read.
+    mutate: ["lib/project-schema.ts", "lib/project-meta.ts", "lib/llms.ts", "lib/security-txt.ts"],
+    command:
+      "node --experimental-strip-types --test test/metadata.test.ts test/support.test.ts test/routes.test.ts test/sitemap.test.ts",
+    break: 95,
+  },
+  analytics: {
+    mutate: ["instrumentation-client.ts", "lib/analytics.ts"],
+    command:
+      "node --experimental-strip-types --test test/analytics.test.ts test/posthog-instrumentation.test.mjs",
+    break: 89,
   },
 };
 
