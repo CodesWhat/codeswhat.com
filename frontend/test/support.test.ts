@@ -308,7 +308,7 @@ test("Conga Crawler links to its released App Store listing without private link
   assert.ok(entry);
   assert.ok(entry.includes(s.site));
   assert.doesNotMatch(entry, /Coming soon/);
-  assert.doesNotMatch(entry, /github.com|testflight.apple.com/);
+  assert.doesNotMatch(entry, /github\.com|testflight\.apple\.com/);
 });
 
 test("validLink needs a real string, so a coercible object or a password-only URL fails", () => {
