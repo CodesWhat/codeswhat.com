@@ -828,6 +828,10 @@ test("every page serves one identical static CSP that hashes each inline script"
     const policy = response.headers.get("content-security-policy") ?? "";
     expected ??= policy;
     assert.equal(policy, expected, `${path} serves the same CSP as every other route`);
+    assert.ok(
+      Buffer.byteLength(policy, "utf8") < 4096,
+      `${path} CSP is ${Buffer.byteLength(policy, "utf8")} bytes; it is sent on every response, so keep it under 4096 (Flight push scripts must be merged before hashing)`,
+    );
     const scriptSrc = policy
       .split(";")
       .map((directive) => directive.trim())

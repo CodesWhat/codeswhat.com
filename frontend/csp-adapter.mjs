@@ -1,7 +1,9 @@
 // Next build adapter that fills the CSP's inline-script hashes. Next writes inline <script>
 // tags into every prerendered page (chunk bootstrap, Flight pushes, our theme-init) and their
 // text changes with each build, so next.config.ts ships a placeholder and this swaps in the
-// hashes once the HTML exists.
+// hashes once the HTML exists. Next 16.5 emits one Flight `self.__next_f.push(...)` script per
+// chunk (up to ~55 a page), which would put ~150 extra hashes in a header sent on every
+// response, so adjacent pushes are merged into one script on disk before anything is hashed.
 //
 // Vercel builds through its own adapter, which it points at via NEXT_ADAPTER_PATH. Next
 // loads only one adapter, so this one takes that slot and delegates every hook to Vercel's
@@ -31,6 +33,21 @@ export function inlineScripts(html) {
   return scripts;
 }
 
+// Next escapes `<` in the Flight payload, so `</script><script>self.__next_f.push(` can't
+// appear inside a string literal and `[^<]*` spans exactly one push call.
+const FLIGHT_SCRIPT = String.raw`<script>self\.__next_f\.push\([^<]*\)<\/script>`;
+const FLIGHT_RUN = new RegExp(`(?:${FLIGHT_SCRIPT}){2,}`, "g");
+const FLIGHT_BODY = /<script>([\s\S]*?)<\/script>/g;
+
+// Joins directly adjacent attribute-less Flight push scripts into one, in order. Anything
+// else, including scripts separated by markup or whitespace, stays byte-identical.
+export function mergeFlightScripts(html) {
+  return html.replace(FLIGHT_RUN, (run) => {
+    const bodies = [...run.matchAll(FLIGHT_BODY)].map(([, body]) => body);
+    return `<script>${bodies.join(";")}</script>`;
+  });
+}
+
 function fail(message) {
   throw new Error(`csp-adapter: ${message}`);
 }
@@ -51,7 +68,9 @@ function loadDelegate() {
   return delegatePromise;
 }
 
-export function collectHashes(outputs) {
+// Validates the build outputs and returns the HTML files to hash. Throws before any file is
+// touched.
+function htmlFilesToHash(outputs) {
   const files = new Set();
   // Pathnames that have HTML behind them: a prerender, the route a prerender was built from
   // (dynamic segments), or a static HTML file. _not-found is served from the static 404.
@@ -82,7 +101,10 @@ export function collectHashes(outputs) {
     .filter((pathname) => !pathname.endsWith(".rsc") && !covered.has(pathname));
   if (dynamic.length > 0) fail(`app pages are not prerendered: ${dynamic.join(", ")}`);
   if (files.size === 0) fail("no prerendered HTML files in the build outputs");
+  return files;
+}
 
+function hashFiles(files) {
   const hashes = new Set();
   for (const file of files) {
     for (const body of inlineScripts(readFileSync(file, "utf8"))) {
@@ -91,6 +113,36 @@ export function collectHashes(outputs) {
   }
   if (hashes.size === 0) fail("no inline scripts found; the prerendered pages look wrong");
   return { list: [...hashes].sort(), pages: files.size };
+}
+
+export function collectHashes(outputs) {
+  return hashFiles(htmlFilesToHash(outputs));
+}
+
+// Rewrites each file with its Flight scripts merged, then hashes what is on disk, so the
+// served bytes and the hashes can't diverge.
+function mergeAndCollectHashes(outputs) {
+  const files = htmlFilesToHash(outputs);
+  // `next start` answers unknown paths by rendering the not-found page per request, with one
+  // script per Flight chunk, so the static 404 keeps its own pushes and hashes to match them.
+  const notFound = new Set(
+    outputs.staticFiles.filter((file) => file.pathname === "/404").map((file) => file.filePath),
+  );
+  for (const file of files) {
+    if (notFound.has(file)) continue;
+    const html = readFileSync(file, "utf8");
+    const merged = mergeFlightScripts(html);
+    if (merged === html) continue;
+    writeFileSync(file, merged);
+    // Next records the shell's byte size on each prerender, and the delegate copies it.
+    const size = Buffer.byteLength(merged, "utf8");
+    for (const prerender of outputs.prerenders) {
+      if (prerender.fallback?.filePath === file && typeof prerender.htmlSize === "number") {
+        prerender.htmlSize = size;
+      }
+    }
+  }
+  return hashFiles(files);
 }
 
 function* routeHeaders(routing) {
@@ -111,7 +163,7 @@ const adapter = {
   },
 
   async onBuildComplete(ctx) {
-    const { list, pages } = collectHashes(ctx.outputs);
+    const { list, pages } = mergeAndCollectHashes(ctx.outputs);
     const replacement = list.join(" ");
 
     let replaced = 0;
