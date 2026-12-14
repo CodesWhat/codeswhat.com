@@ -64,7 +64,8 @@ headers or rendering.
 
 A project page is put together from a few files in `frontend/lib/`:
 
-- `site-config.ts` has the name, description, license and language.
+- `site-config.ts` has the name, description, license and language. Set `retired: true` when a
+  project won't get more updates. Its page stays up and says so.
 - `specimens.ts` has the field notes, repo and docs links, and the "Runs on" line. The
   Releases button comes from the repo link. When a project changes what it needs to run,
   update its line here too.

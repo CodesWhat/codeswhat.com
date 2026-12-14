@@ -577,6 +577,26 @@ for (const [colorScheme, width] of [
   });
 }
 
+test("a retired project says it's no longer updated and doesn't ask for support", {
+  timeout: 20_000,
+}, async (t) => {
+  const page = await localPage(t);
+  await page.goto(`${baseUrl}/`);
+  const plate = (name) =>
+    page.locator("article").filter({ has: page.getByRole("heading", { name }) });
+  assert.equal(await plate("CareerRat").getByText("No longer updated").count(), 1);
+  assert.equal(await plate("Drydock").getByText("No longer updated").count(), 0);
+  for (const [slug, count] of [
+    ["careerrat", 1],
+    ["drydock", 0],
+  ]) {
+    await page.goto(`${baseUrl}/projects/${slug}`);
+    const main = page.locator("main");
+    assert.equal(await main.getByText("No longer updated", { exact: true }).count(), count, slug);
+    assert.equal(await main.getByText("Funded from the shared pool.").count(), 1 - count, slug);
+  }
+});
+
 test("support renders GitHub Sponsors first and the six tiers with validated links", {
   timeout: 20_000,
 }, async (t) => {
