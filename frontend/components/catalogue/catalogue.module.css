@@ -68,6 +68,13 @@
   padding: 10px 0;
   border-bottom: 2px solid var(--ink);
 }
+/* At 360px the logo and theme button fit a 24px gap by under a pixel, so a slightly wider
+   stand-in font wrapped them and moved the page. */
+@media (max-width: 480px) {
+  .mastheadMain {
+    column-gap: 12px;
+  }
+}
 .brand {
   font-family: var(--font-cat-serif), serif;
   font-size: 34px;
@@ -145,7 +152,7 @@
   text-wrap: balance;
 }
 .displayMid {
-  font-size: clamp(48px, 8.4vw, 124px);
+  font-size: clamp(48px, 8.4vw, 120px);
   line-height: 0.97;
 }
 .display em,

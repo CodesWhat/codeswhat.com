@@ -557,6 +557,55 @@ test("an address typed before hydration is still submitted", {
   ]);
 });
 
+test("the page doesn't jump when the web fonts replace the fallback fonts", {
+  timeout: 40_000,
+}, async (t) => {
+  // Firefox won't use another @font-face while one is loading, so our serif stand-in can't
+  // help there. The nav's stand-in is a plain system font and has to hold everywhere.
+  const serifHolds = engineName !== "firefox";
+  const cases = [
+    { path: "/", width: 390 },
+    { path: "/support", width: 390 },
+    ...(serifHolds
+      ? [
+          { path: "/", width: 360 },
+          { path: "/", width: 1280 },
+          { path: "/support", width: 1536 },
+        ]
+      : []),
+  ];
+  for (const { path, width } of cases) {
+    const page = await localPage(t);
+    await page.setViewportSize({ width, height: 844 });
+    const held = [];
+    let release = false;
+    await page.route("**/*.woff2", (route) => {
+      if (release) return route.continue();
+      held.push(route);
+    });
+    await page.goto(baseUrl + path, { waitUntil: "domcontentloaded" });
+    const measure = () =>
+      page.evaluate(() => ({
+        main: document.querySelector("main").getBoundingClientRect().top,
+        heading: document.querySelector("h1").getBoundingClientRect().height,
+      }));
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    const before = await measure();
+    assert.ok(held.length > 0, "the fonts were held back");
+    release = true;
+    await Promise.all(held.map((route) => route.continue()));
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => document.fonts.check('20px "Instrument Serif"'));
+    const after = await measure();
+    for (const part of serifHolds ? ["main", "heading"] : ["main"]) {
+      assert.ok(
+        Math.abs(after[part] - before[part]) < 4,
+        `${path} at ${width}px: ${part} went from ${before[part]} to ${after[part]}`,
+      );
+    }
+  }
+});
+
 test("with JavaScript off, submitting the signup never puts the address in the URL", {
   timeout: 20_000,
 }, async (t) => {
