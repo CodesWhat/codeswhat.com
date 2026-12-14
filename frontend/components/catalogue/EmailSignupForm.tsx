@@ -1,7 +1,7 @@
 "use client";
 
-import posthog from "posthog-js/dist/module.slim";
 import { useEffect, useRef, useState } from "react";
+import { capture } from "@/lib/analytics";
 import styles from "./catalogue.module.css";
 
 // Maps the /api/subscribe status to a fixed error_class. Never the email or the
@@ -258,7 +258,7 @@ export function EmailSignupForm() {
       resetChallenge(); // the response was spent either way
 
       if (response.ok) {
-        posthog.capture("newsletter submitted", { result: "success" });
+        capture("newsletter submitted", { result: "success" });
         const already = data.duplicate === true && typeof data.message === "string";
         setStatus("success");
         setDuplicate(already);
@@ -267,7 +267,7 @@ export function EmailSignupForm() {
         );
         setEmail("");
       } else {
-        posthog.capture("newsletter submitted", {
+        capture("newsletter submitted", {
           result: "error",
           error_class: classifyNewsletterError(response.status),
         });
@@ -275,7 +275,7 @@ export function EmailSignupForm() {
       }
     } catch {
       resetChallenge();
-      posthog.capture("newsletter submitted", { result: "error", error_class: "network" });
+      capture("newsletter submitted", { result: "error", error_class: "network" });
       fail(
         controller.signal.aborted
           ? "That took too long. Please try again."

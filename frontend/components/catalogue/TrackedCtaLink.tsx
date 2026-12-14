@@ -1,7 +1,7 @@
 "use client";
 
-import posthog from "posthog-js/dist/module.slim";
 import type { AnchorHTMLAttributes } from "react";
+import { capture } from "@/lib/analytics";
 
 type TrackedCtaLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
   href: string;
@@ -22,7 +22,7 @@ export function TrackedCtaLink({
       {...props}
       href={href}
       onClick={(event) => {
-        posthog.capture("cta activated", { cta_id: ctaId, placement });
+        capture("cta activated", { cta_id: ctaId, placement });
         onClick?.(event);
       }}
     />
