@@ -9,7 +9,7 @@ registerHooks({
     if (specifier === "posthog-js/dist/module.slim") {
       return {
         // Evaluated once and cached, so delegate to whichever recorder is current.
-        url: "data:text/javascript,export default { init: (...a) => globalThis.__posthogMock.init(...a), capture: (...a) => globalThis.__posthogMock.capture(...a) };",
+        url: "data:text/javascript,export default { register: (...a) => globalThis.__posthogMock.register(...a), init: (...a) => globalThis.__posthogMock.init(...a), capture: (...a) => globalThis.__posthogMock.capture(...a) };",
         shortCircuit: true,
       };
     }
@@ -43,7 +43,9 @@ async function load({
   const timestamps = [];
   const listeners = {};
   let options;
+  const registered = {};
   globalThis.__posthogMock = {
+    register: (properties) => Object.assign(registered, properties),
     init: (_projectKey, initOptions) => {
       options = initOptions;
     },
@@ -72,7 +74,7 @@ async function load({
   };
   if (sdk) await finishLoading();
   const initial = captures.splice(0);
-  return { mod, captures, initial, listeners, options, timestamps, finishLoading };
+  return { mod, captures, initial, listeners, options, timestamps, registered, finishLoading };
 }
 
 const pageviews = (captures) =>
@@ -328,4 +330,18 @@ test("without PostHog settings nothing is listened for, started or captured", as
   assert.equal(options, undefined);
   assert.deepEqual(listeners, {});
   assert.deepEqual([...initial, ...captures], []);
+});
+
+test("the landing page's campaign labels survive a navigation before the SDK loads", async () => {
+  const { registered, finishLoading } = await load({
+    href: "https://codeswhat.com/?utm_source=github&utm_medium=social&utm_campaign=launch&gclid=1&email=a@b.c",
+    sdk: false,
+  });
+  window.location = new URL("https://codeswhat.com/support");
+  await finishLoading();
+  assert.deepEqual(registered, {
+    utm_source: "github",
+    utm_medium: "social",
+    utm_campaign: "launch",
+  });
 });
