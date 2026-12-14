@@ -9,6 +9,15 @@ test("PostHog is initialized only by instrumentation-client", async () => {
   const instrumentation = await read("instrumentation-client.ts");
   const layout = await read("app/layout.tsx");
   assert.match(instrumentation, /posthog\.init\(/);
+  // Only reachable through import(), so the SDK stays out of the page's first scripts.
+  for (const file of [
+    "instrumentation-client.ts",
+    "lib/analytics.ts",
+    "components/catalogue/TrackedCtaLink.tsx",
+    "components/catalogue/EmailSignupForm.tsx",
+  ]) {
+    assert.doesNotMatch(await read(file), /from "posthog-js/u, file);
+  }
   assert.doesNotMatch(layout, /@vercel\/(analytics|speed-insights)/);
   assert.doesNotMatch(layout, /posthog\.init\(/);
 });
@@ -126,7 +135,7 @@ test("client error reporting sends no message, stack, filename or URL", async ()
   const instrumentation = await read("instrumentation-client.ts");
   assert.match(instrumentation, /addEventListener\("error"/u);
   assert.match(instrumentation, /addEventListener\("unhandledrejection"/u);
-  const call = instrumentation.match(/posthog\.capture\("client error", \{[^}]*\}\)/u)?.[0] ?? "";
+  const call = instrumentation.match(/\bcapture\("client error", \{[^}]*\}\)/u)?.[0] ?? "";
   assert.match(call, /error_kind/u);
   assert.match(call, /error_name/u);
   assert.doesNotMatch(call, /message|stack|filename|href|url/iu);
@@ -134,7 +143,7 @@ test("client error reporting sends no message, stack, filename or URL", async ()
 
 test("newsletter submissions report a fixed result and error class only", async () => {
   const form = await read("components/catalogue/EmailSignupForm.tsx");
-  const calls = [...form.matchAll(/posthog\.capture\("newsletter submitted", \{[^}]*\}\)/gu)];
+  const calls = [...form.matchAll(/\bcapture\("newsletter submitted", \{[^}]*\}\)/gu)];
   assert.equal(calls.length, 3);
   for (const [call] of calls) assert.doesNotMatch(call, /email|message|data\./iu);
 });
@@ -147,7 +156,11 @@ test("init, listeners and pageviews sit behind the DNT/GPC guard, and before_sen
   );
   assert.match(
     instrumentation,
-    /if \(typeof window !== "undefined" && posthogConfig && !trackingOptedOut\) \{\s*posthog\.init\(/u,
+    /if \(typeof window !== "undefined" && posthogConfig && !trackingOptedOut\) \{\s*openQueue\(\);/u,
+  );
+  assert.match(
+    instrumentation,
+    /async function startPostHog\([^)]*\) \{[^}]*if \(browserRequestsNoTracking\(window\.navigator, window\)\) return closeQueue\(\);[\s\S]*?import\("posthog-js[\s\S]*?posthog\.init\(/u,
   );
   assert.match(
     instrumentation,

@@ -20,7 +20,9 @@ registerHooks({
       };
     }
     if (specifier.startsWith("./") && !/\.[a-z]+$/u.test(specifier)) {
-      return nextResolve(`${specifier}.ts`, context);
+      // Pass ?case= on, so each load also gets its own event queue.
+      const copy = specifier === "./lib/analytics" ? new URL(context.parentURL).search : "";
+      return nextResolve(`${specifier}.ts${copy}`, context);
     }
     return nextResolve(specifier, context);
   },
@@ -29,15 +31,20 @@ registerHooks({
 let loads = 0;
 
 // Each call evaluates a fresh copy of the module against a fake window.
-async function load({ href, navigator = {} }) {
+// With `sdk: false` it stops before the page's load event, so the SDK isn't there yet.
+async function load({ href, navigator = {}, sdk = true }) {
   const captures = [];
+  const timestamps = [];
   const listeners = {};
   let options;
   globalThis.__posthogMock = {
     init: (_projectKey, initOptions) => {
       options = initOptions;
     },
-    capture: (event, properties) => captures.push({ event, properties }),
+    capture: (event, properties, sendOptions) => {
+      captures.push({ event, properties });
+      timestamps.push(sendOptions?.timestamp);
+    },
   };
   globalThis.window = {
     location: new URL(href),
@@ -46,13 +53,20 @@ async function load({ href, navigator = {} }) {
       listeners[type] = listener;
     },
   };
+  globalThis.document = { readyState: "loading" };
   process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = "phc_testproject123";
   process.env.NEXT_PUBLIC_POSTHOG_HOST = "https://e.codeswhat.com";
   process.env.NEXT_PUBLIC_POSTHOG_UI_HOST = "https://us.posthog.com";
   loads += 1;
   const mod = await import(`../instrumentation-client.ts?case=${loads}`);
+  // Fires the load event and waits for the SDK's import() and init to settle.
+  const finishLoading = async () => {
+    await listeners.load?.();
+    return options;
+  };
+  if (sdk) await finishLoading();
   const initial = captures.splice(0);
-  return { mod, captures, initial, listeners, options };
+  return { mod, captures, initial, listeners, options, timestamps, finishLoading };
 }
 
 const pageviews = (captures) =>
@@ -197,4 +211,49 @@ test("a destination that can't be parsed is recorded as /_other", async () => {
   const { mod, captures } = await load({ href: "https://codeswhat.com/" });
   mod.onRouterTransitionStart("https://[", "push");
   assert.deepEqual(pageviews(captures), ["/_other"]);
+});
+
+test("events from before the SDK loads are sent in order with the time they happened", async () => {
+  const { mod, captures, initial, timestamps, listeners, finishLoading } = await load({
+    href: "https://codeswhat.com/",
+    sdk: false,
+  });
+  mod.onRouterTransitionStart("/support", "push");
+  listeners.error({ error: new TypeError("x") });
+  assert.deepEqual([...initial, ...captures], []);
+
+  const before = Date.now();
+  await finishLoading();
+  assert.deepEqual(
+    captures.map((c) => c.event),
+    ["$pageview", "$pageview", "client error"],
+  );
+  assert.deepEqual(pageviews(captures), ["/", "/support"]);
+  for (const timestamp of timestamps) assert.ok(timestamp.getTime() <= before);
+});
+
+test("opting out while the page loads sends nothing and never starts the SDK", async () => {
+  const navigator = {};
+  const { mod, captures, finishLoading } = await load({
+    href: "https://codeswhat.com/",
+    navigator,
+    sdk: false,
+  });
+  navigator.globalPrivacyControl = true;
+  assert.equal(await finishLoading(), undefined);
+  mod.onRouterTransitionStart("/support", "push");
+  assert.deepEqual(captures, []);
+});
+
+test("an SDK that fails to start is swallowed and nothing is held", async () => {
+  const { mod, captures, finishLoading } = await load({
+    href: "https://codeswhat.com/",
+    sdk: false,
+  });
+  globalThis.__posthogMock.init = () => {
+    throw new Error("blocked");
+  };
+  await finishLoading();
+  mod.onRouterTransitionStart("/support", "push");
+  assert.deepEqual(captures, []);
 });

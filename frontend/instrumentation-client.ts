@@ -1,5 +1,4 @@
-import { AnalyticsExtensions } from "posthog-js/dist/extension-bundles";
-import posthog from "posthog-js/dist/module.slim";
+import { capture, closeQueue, connect, openQueue } from "./lib/analytics";
 import {
   browserRequestsNoTracking,
   classifyClientErrorName,
@@ -20,7 +19,7 @@ const trackingOptedOut =
   typeof window !== "undefined" && browserRequestsNoTracking(window.navigator, window);
 
 function capturePageview(url: string) {
-  posthog.capture("$pageview", { path: sanitizeRoute(url) });
+  capture("$pageview", { path: sanitizeRoute(url) });
 }
 
 // Next passes a relative href for Link clicks and an absolute window.location.href
@@ -48,19 +47,25 @@ let clientErrorCount = 0;
 function captureClientError(errorKind: "error" | "unhandled_rejection", cause: unknown) {
   if (clientErrorCount >= MAX_CLIENT_ERRORS_PER_PAGE_LOAD) return;
   clientErrorCount += 1;
-  posthog.capture("client error", {
+  capture("client error", {
     error_kind: errorKind,
     error_name: classifyClientErrorName(cause),
     path: sanitizeRoute(window.location.pathname),
   });
 }
 
-if (typeof window !== "undefined" && posthogConfig && !trackingOptedOut) {
-  posthog.init(posthogConfig.token, {
+async function startPostHog(config: NonNullable<typeof posthogConfig>) {
+  // Checked again because the visitor can opt out while the page is still loading.
+  if (browserRequestsNoTracking(window.navigator, window)) return closeQueue();
+  const [{ default: posthog }, { AnalyticsExtensions }] = await Promise.all([
+    import("posthog-js/dist/module.slim"),
+    import("posthog-js/dist/extension-bundles"),
+  ]);
+  posthog.init(config.token, {
     // The slim build ships no extensions. Web vitals is the only one this config uses.
     __extensionClasses: { webVitalsAutocapture: AnalyticsExtensions.webVitalsAutocapture },
-    api_host: posthogConfig.apiHost,
-    ui_host: posthogConfig.uiHost,
+    api_host: config.apiHost,
+    ui_host: config.uiHost,
     capture_pageview: false,
     // posthog-js only emits $pageleave when capture_pageleave === true, or
     // when it's "if_capture_pageview" AND capture_pageview is enabled
@@ -108,6 +113,15 @@ if (typeof window !== "undefined" && posthogConfig && !trackingOptedOut) {
         ? null
         : (sanitizeEvent(event) as typeof event | null),
   });
+  connect(posthog);
+}
+
+if (typeof window !== "undefined" && posthogConfig && !trackingOptedOut) {
+  openQueue();
+  // A blocked or failed download only costs the stats.
+  const start = () => startPostHog(posthogConfig).catch(closeQueue);
+  if (document.readyState === "complete") start();
+  else window.addEventListener("load", start, { once: true });
 
   window.addEventListener("error", (event) => captureClientError("error", event.error));
   window.addEventListener("unhandledrejection", (event) =>
@@ -123,6 +137,6 @@ export function onRouterTransitionStart(url: string, navigationType?: string) {
     // Hash-only and same-page push/replace are not new pageviews. Traverse is
     // always one: location already holds the destination during popstate.
     if (navigationType !== "traverse" && same) return;
-    posthog.capture("$pageview", { path });
+    capture("$pageview", { path });
   }
 }
