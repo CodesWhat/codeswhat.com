@@ -1,0 +1,63 @@
+import { readFileSync } from "node:fs";
+
+const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+
+// Each target is one module (or one module's mutable region) and the narrowest test
+// command that covers it: the command runs once per mutant, so extra suites cost time.
+// break = the 2026-12-13 score rounded down to a whole percent, minus 2 points for
+// timeout variation between machines (timeouts count as killed): 92.51 -> 90,
+// 100 -> 98, 97.45 -> 95, 93.21 -> 91.
+export const targets = {
+  posthog: {
+    mutate: ["lib/posthog-privacy.ts"],
+    command:
+      "node --experimental-strip-types --test test/posthog.test.ts test/posthog-privacy.property.test.ts",
+    break: 90,
+  },
+  support: {
+    mutate: ["lib/support.ts"],
+    command:
+      "node --experimental-strip-types --test test/support.test.ts test/support.property.test.ts",
+    break: 98,
+  },
+  csp: {
+    mutate: ["csp-adapter.mjs"],
+    command: "node --test test/csp-adapter.test.mjs test/csp-adapter.property.test.mjs",
+    break: 95,
+  },
+  subscribe: {
+    // The disposable-domain list in route.ts is fenced off with Stryker disable/restore comments.
+    mutate: ["app/api/subscribe/route.ts"],
+    command: pkg.scripts["test:subscribe"],
+    break: 91,
+  },
+};
+
+function resolveConfig(name) {
+  const target = Object.hasOwn(targets, name ?? "") ? targets[name] : undefined;
+  if (!target) {
+    throw new Error(
+      `Set MUTATION_TARGET to one of: ${Object.keys(targets).join(", ")} ` +
+        `(got ${name === undefined ? "nothing" : JSON.stringify(name)}).`,
+    );
+  }
+  return {
+    testRunner: "command",
+    commandRunner: { command: target.command },
+    mutate: target.mutate,
+    coverageAnalysis: "off",
+    concurrency: 2,
+    timeoutMS: 20000,
+    tempDirName: ".stryker-tmp",
+    cleanTempDir: true,
+    // tsconfig.json must stay out of the sandbox: Stryker's TypeScript preprocessor
+    // crashes on the installed typescript when it finds one.
+    ignorePatterns: ["tsconfig.json", ".next", "coverage", "reports", "public"],
+    reporters: ["clear-text", "json"],
+    jsonReporter: { fileName: `reports/mutation/${name}.json` },
+    thresholds: { high: 95, low: 90, break: target.break },
+  };
+}
+
+// scripts/mutation.mjs sets STRYKER_LIST_TARGETS to read `targets` without picking one.
+export default process.env.STRYKER_LIST_TARGETS ? {} : resolveConfig(process.env.MUTATION_TARGET);

@@ -33,6 +33,11 @@ The `tests` job runs the scene, PostHog, support and subscribe unit suites throu
 the testable `.ts` and `.mjs` source drops below the floors in `frontend/.c8rc.json`. Source
 no test imports counts as 0%.
 
+The `Mutation testing` workflow runs Stryker weekly and on demand, in one job, against the
+PostHog privacy, support, CSP and subscribe modules. Each target fails below its own floor.
+Locally, run `npm run test:mutation` in `frontend/` for all four, or `npm run test:mutation -- posthog`
+for one. Targets and floors live in `frontend/stryker.config.mjs`.
+
 Renovate (`renovate.json`) opens dependency PRs into `dev` once a week. The CI image and
 the Biome pins update in the same PR as their packages. Playwright, `posthog-js` and major
 versions wait for approval on the Dependency Dashboard issue.
