@@ -20,6 +20,10 @@ The root Lefthook configuration runs staged Biome checks and typechecking at
 commit time, plus gitleaks on staged changes when it's installed. Pre-push runs
 `qlty check` against `origin/dev` when qlty is installed. Keep those checks enabled.
 
+`npm run check` runs Biome and the typecheck together. `npm run lint:fix` and
+`npm run format` fix what Biome can fix on its own. To try a production build
+locally, run `npm run build`, then `npm start`.
+
 Changes go through a feature PR into `dev`, followed by a reviewed promotion
 from `dev` to `main`. Preserve the same tested content through promotion.
 The `Website contracts` workflow checks pull requests and pushes to `dev` and
