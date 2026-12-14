@@ -19,16 +19,16 @@ and persists after reload, the specimen plates render, and `/support` shows its
 buy links. Build success and analytics events alone do not establish that client
 initialization worked.
 
-Then run the PostHog response contract against the canonical domain:
-
-```sh
-POSTHOG_BROWSER_BASE_URL=https://codeswhat.com npm run test:posthog:browser
-```
+Check the live site in a normal browser. Vercel's bot check answers curl and automated
+browsers with a 429, so the PostHog response contract can't run against it. With Global
+Privacy Control and Do Not Track off, requests to `e.codeswhat.com` should start shortly
+after the page finishes loading. With either one on, there shouldn't be any. The console
+should show no CSP errors.
 
 CI (`.github/workflows/website.yml`, `tests` job) runs `test:posthog`, builds with `build:test`,
 then runs `test:posthog:browser` against an isolated local production server and
-`test:browser:all` on Chromium, Firefox and WebKit. Without
-`POSTHOG_BROWSER_BASE_URL`, the response contract starts and stops its own server;
+`test:browser:all` on Chromium, Firefox and WebKit. The response contract starts and
+stops its own server, or uses the one at `POSTHOG_BROWSER_BASE_URL`;
 it requires a production build made with `npm run build:test`, because `/support` and
 the Turnstile widget read their fixtures at build time.
 

@@ -10,6 +10,7 @@ type ProjectMetaInput = {
   license: string;
   language: string;
   comingSoon?: boolean;
+  retired?: boolean;
 };
 
 export function projectTitle(p: Pick<ProjectMetaInput, "name" | "tagline">, siteName: string) {
@@ -25,6 +26,7 @@ function midSentence(kind: string) {
 
 export function projectDescription(p: ProjectMetaInput) {
   if (p.comingSoon) return `${p.about} Coming soon.`;
+  if (p.retired) return `${p.about} No longer updated.`;
   if (p.license === "All rights reserved") return `${p.about} ${p.license}.`;
   // Each form ends in a complete sentence about the project, so the licence never
   // reads as the subject of "written in".

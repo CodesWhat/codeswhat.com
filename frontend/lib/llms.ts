@@ -5,7 +5,7 @@ import { SPECIMENS } from "./specimens.ts";
 export function buildLlmsTxt(): string {
   const projects = SPECIMENS.map((s) =>
     [
-      `- [${s.name}](${s.site ?? `${BASE_URL}/projects/${s.slug}`}): ${s.about} ${s.comingSoon ? "Coming soon. " : ""}${s.license}, ${s.language}.`,
+      `- [${s.name}](${s.site ?? `${BASE_URL}/projects/${s.slug}`}): ${s.about} ${s.comingSoon ? "Coming soon. " : ""}${s.retired ? "No longer updated. " : ""}${s.license}, ${s.language}.`,
       `  - Field notes: ${BASE_URL}/projects/${s.slug}`,
       ...(s.repo ? [`  - Repository: ${s.repo}`] : []),
       ...(s.docs ? [`  - Docs: ${s.docs}`] : []),

@@ -84,6 +84,20 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  white-space: nowrap;
+}
+/* The name's width in Instrument Serif. A wider stand-in font spills into the gap instead of
+   wrapping the nav, which moved the whole page when the real font arrived. */
+.brand > span {
+  width: 4.32em;
+}
+/* Grows with the visitor's own letter spacing, so spaced-out text still wraps the header
+   instead of covering the next button. It takes no space otherwise. */
+.brand::after {
+  content: ".........." / "";
+  /* Safari ignores letter spacing at 0. */
+  font-size: 0.1px;
+  margin-left: -10px;
 }
 .brand em,
 .wordmark em {

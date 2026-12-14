@@ -184,6 +184,7 @@ test("project titles and descriptions fit search snippets and stay unique", () =
       `${s.slug} description is ${descriptions[i].length}`,
     );
     if (s.comingSoon) assert.match(descriptions[i], /Coming soon/);
+    else if (s.retired) assert.match(descriptions[i], /No longer updated/);
     else assert.ok(descriptions[i].includes(s.license), `${s.slug} description omits its licence`);
   }
   assert.equal(new Set(titles).size, titles.length);
@@ -361,7 +362,7 @@ test("the GitHub Sponsors URL points at the CodesWhat org", () => {
   assert.equal(GITHUB_SPONSORS_URL, "https://github.com/sponsors/CodesWhat");
 });
 
-test("a project marked coming soon says so to search engines, and a released one doesn't", () => {
+test("search engines are told when a project is coming soon or no longer updated", () => {
   const released = SPECIMENS.find((s) => s.license !== "All rights reserved");
   assert.ok(released);
   const upcoming = { ...released, comingSoon: true };
@@ -369,6 +370,10 @@ test("a project marked coming soon says so to search engines, and a released one
   assert.equal(projectDescription(upcoming), `${released.about} Coming soon.`);
   assert.equal(projectSoftwareNode(upcoming).creativeWorkStatus, "In development");
 
-  assert.doesNotMatch(projectDescription(released), /Coming soon/);
+  const retired = { ...released, retired: true };
+  assert.equal(projectDescription(retired), `${released.about} No longer updated.`);
+  assert.equal(projectSoftwareNode(retired).creativeWorkStatus, "Discontinued");
+
+  assert.doesNotMatch(projectDescription(released), /Coming soon|No longer updated/);
   assert.equal("creativeWorkStatus" in projectSoftwareNode(released), false);
 });

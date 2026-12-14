@@ -66,6 +66,8 @@ export type Project = {
   /** primary link out (repo or product site) */
   href?: string;
   comingSoon?: boolean;
+  /** Still available, but no more updates are coming. */
+  retired?: boolean;
 };
 
 /** The project roster — real, crawlable content and the SEO/AEO backbone. */
@@ -136,6 +138,7 @@ export const PROJECTS: Project[] = [
       "Chat-first agentic job-search workspace: find, vet, tailor, track, and prep for roles with your own AI CLI.",
     status: "MIT · JavaScript",
     href: "https://careerrat.com",
+    retired: true,
   },
   {
     slug: "systema-machinae",

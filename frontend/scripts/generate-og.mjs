@@ -47,19 +47,20 @@ function sprite(slug, px) {
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
+// Don't name a face "Serif": that's a CSS keyword, so the browser uses its own serif instead.
 const CSS = `
-@font-face { font-family: Serif; src: url('${serif}'); }
-@font-face { font-family: Serif; font-style: italic; src: url('${italic}'); }
+@font-face { font-family: "Instrument Serif"; src: url('${serif}'); }
+@font-face { font-family: "Instrument Serif"; font-style: italic; src: url('${italic}'); }
 @font-face { font-family: Sans; src: url('${sans}'); font-weight: 400 700; }
 @font-face { font-family: Mono; src: url('${mono}'); font-weight: 100 800; }
 * { box-sizing: border-box; }
 body { margin: 0; width: 1200px; height: 630px; background: #fff; color: #111827; position: relative; overflow: hidden; }
-.brand { position: absolute; top: 48px; left: 64px; display: flex; align-items: center; gap: 14px; font: 40px Serif; letter-spacing: -1px; }
+.brand { position: absolute; top: 48px; left: 64px; display: flex; align-items: center; gap: 14px; font: 40px "Instrument Serif"; letter-spacing: -1px; }
 .brand .q { font-style: normal; background: #d3e58b; padding: 0 4px; margin-left: 1px; }
 .label { position: absolute; top: 132px; left: 66px; font: 500 14px Mono; letter-spacing: 2px; text-transform: uppercase; }
-h1 { position: absolute; left: 62px; top: 168px; margin: 0; width: 640px; height: 268px; overflow: hidden; font: 400 84px/1.02 Serif; letter-spacing: -2px; }
+h1 { position: absolute; left: 62px; top: 168px; margin: 0; width: 640px; height: 268px; overflow: hidden; font: 400 84px/1.02 "Instrument Serif"; letter-spacing: -2px; }
 h1.narrow { width: 560px; }
-h1 em, .name em { font-style: italic; background: #d3e58b; padding: 0 .1em; margin: 0 -.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+h1 em, .name em { font-style: italic; background: linear-gradient(transparent 55%, #d3e58b 55% 94%, transparent 94%); padding: 0 .1em; margin: 0 -.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .sub { position: absolute; left: 66px; top: 452px; width: 600px; margin: 0; font: 24px/1.4 Sans; color: #4b5563; }
 .dots { position: absolute; top: 96px; right: 36px; width: 430px; height: 410px; background: radial-gradient(#b3bdb6 1.2px, transparent 1.2px) 0 0 / 22px 22px; opacity: .6; }
 .paper { position: absolute; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; border: 1px solid #111827; border-radius: 6px; background: #f8f9fa; box-shadow: 8px 8px 0 #d3e58b; }
@@ -67,8 +68,8 @@ h1 em, .name em { font-style: italic; background: #d3e58b; padding: 0 .1em; marg
 .paper.coll .cell { width: 92px; height: 100px; display: flex; align-items: center; justify-content: center; }
 .paper .fig { position: absolute; left: 16px; bottom: 10px; font: 500 12px Mono; letter-spacing: 2px; text-transform: uppercase; color: #4b5563; }
 .paper.big { right: 64px; top: 112px; width: 400px; height: 380px; padding-bottom: 36px; transform: rotate(2deg); display: flex; align-items: center; justify-content: center; }
-.name { position: absolute; left: 62px; top: 168px; margin: 0; width: 640px; height: 112px; overflow: hidden; font: 400 96px/1.1 Serif; letter-spacing: -2px; white-space: nowrap; }
-.latin { position: absolute; left: 66px; top: 282px; margin: 0; font: italic 38px/1.3 Serif; color: #4b5563; }
+.name { position: absolute; left: 62px; top: 168px; margin: 0; width: 640px; height: 132px; overflow: hidden; font: 400 96px/1.1 "Instrument Serif"; letter-spacing: -2px; white-space: nowrap; }
+.latin { position: absolute; left: 66px; top: 290px; margin: 0; font: italic 38px/1.3 "Instrument Serif"; color: #4b5563; }
 .tiers { position: absolute; left: 66px; top: 440px; display: flex; gap: 12px; }
 .tiers span { border: 1px solid #111827; border-radius: 999px; padding: 10px 20px; font: 500 20px Mono; background: #fff; }
 .tiers span:nth-child(odd) { background: #d3e58b; }
@@ -113,7 +114,7 @@ const cards = [
     return {
       out: path.join(publicDir, `og/${s.slug}.png`),
       html: page(`${brand}
-        <div class="label">Plate ${esc(s.no)} · ${esc(s.kind)}${s.comingSoon ? " · Coming soon" : ""}</div>
+        <div class="label">Plate ${esc(s.no)} · ${esc(s.kind)}${s.comingSoon ? " · Coming soon" : ""}${s.retired ? " · No longer updated" : ""}</div>
         <div class="name" style="font-size:${s.name.length > 12 ? 68 : 96}px"><em>${esc(s.name)}</em></div>
         <p class="latin">${esc(s.latin)}</p>
         <p class="sub" style="top:360px">${esc(s.tagline)}</p>
