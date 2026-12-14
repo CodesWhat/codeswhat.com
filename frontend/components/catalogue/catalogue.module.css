@@ -27,7 +27,7 @@
 }
 
 .root :focus-visible {
-  outline: 2px solid var(--orange);
+  outline: 2px solid var(--orange-text);
   outline-offset: 3px;
 }
 

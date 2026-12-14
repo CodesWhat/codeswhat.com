@@ -502,6 +502,41 @@ test("an unknown address gets a page with a way back", { timeout: 30_000 }, asyn
   await page.waitForURL(`${baseUrl}/`);
 });
 
+test("the focus ring stands out from the page in both themes", { timeout: 30_000 }, async (t) => {
+  const luminance = (color) => {
+    const [r, g, b] = color.match(/\d+/g).map((value) => {
+      const channel = Number(value) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const colorScheme of ["light", "dark"]) {
+    const context = await browser.newContext({ colorScheme });
+    t.after(() => context.close());
+    const page = await context.newPage();
+    await page.goto(`${baseUrl}/`);
+    await page.locator("header button").focus();
+    // A key press makes the browser treat the focus as keyboard focus.
+    await page.keyboard.press("Shift");
+    const colors = await page.evaluate(() => {
+      const { outlineColor, outlineStyle, outlineWidth } = getComputedStyle(document.activeElement);
+      const probe = document.createElement("i");
+      document.querySelector("main").append(probe);
+      const surfaces = ["--paper", "--panel"].map((name) => {
+        probe.style.color = `var(${name})`;
+        return getComputedStyle(probe).color;
+      });
+      return { outline: `${outlineStyle} ${outlineWidth}`, ring: outlineColor, surfaces };
+    });
+    assert.equal(colors.outline, "solid 2px", colorScheme);
+    for (const surface of colors.surfaces) {
+      const [dark, light] = [luminance(colors.ring), luminance(surface)].sort((a, b) => a - b);
+      const ratio = (light + 0.05) / (dark + 0.05);
+      assert.ok(ratio >= 3, `${colorScheme}: ring on ${surface} is ${ratio.toFixed(2)}:1`);
+    }
+  }
+});
+
 // axe can't judge text on the dotted and highlighted backgrounds, so it doesn't report those.
 for (const [colorScheme, width] of [
   ["light", 1280],
