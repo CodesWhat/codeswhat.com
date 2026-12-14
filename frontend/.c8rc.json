@@ -4,13 +4,14 @@
   "extension": [".ts", ".mjs"],
   "include": [
     "lib/**/*.ts",
-    "app/api/**/*.ts",
+    "app/**/*.ts",
     "components/**/*.ts",
     "csp-adapter.mjs",
     "instrumentation-client.ts"
   ],
   "exclude": [
     "**/*.d.ts",
+    "app/fonts.ts",
     "components/catalogue/sprites.ts",
     "components/studio/collisionContext.ts",
     "components/studio/balloons/types.ts"
