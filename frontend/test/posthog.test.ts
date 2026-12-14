@@ -55,6 +55,8 @@ import {
   browserRequestsNoTracking,
   classifyClientErrorName,
   getPostHogConfig,
+  POSTHOG_API_HOST,
+  POSTHOG_UI_HOST,
   sanitizeEvent,
   sanitizeRoute,
 } from "../lib/posthog-privacy.ts";
@@ -912,4 +914,183 @@ test("a throwing signal getter counts as no signal unless another says yes", () 
     },
   );
   assert.equal(browserRequestsNoTracking(gpc), true);
+});
+
+test("getPostHogConfig only accepts a well-formed token with both production hosts", () => {
+  const good = {
+    NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_public-token_123",
+    NEXT_PUBLIC_POSTHOG_HOST: POSTHOG_API_HOST,
+    NEXT_PUBLIC_POSTHOG_UI_HOST: POSTHOG_UI_HOST,
+  };
+  assert.deepEqual(getPostHogConfig(good), {
+    token: "phc_public-token_123",
+    apiHost: POSTHOG_API_HOST,
+    uiHost: POSTHOG_UI_HOST,
+  });
+  for (const token of ["phc_bad token", "phc_trailing!", "xphc_abc", "phc_", "", undefined]) {
+    assert.equal(
+      getPostHogConfig({ ...good, NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: token }),
+      null,
+      String(token),
+    );
+  }
+  // A one-element array stringifies to a valid token but is not a string.
+  assert.equal(
+    getPostHogConfig({
+      ...good,
+      NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: ["phc_public-token_123"] as unknown as string,
+    }),
+    null,
+  );
+  assert.equal(
+    getPostHogConfig({ ...good, NEXT_PUBLIC_POSTHOG_HOST: "https://evil.example" }),
+    null,
+  );
+  assert.equal(getPostHogConfig({ ...good, NEXT_PUBLIC_POSTHOG_HOST: undefined }), null);
+  assert.equal(
+    getPostHogConfig({ ...good, NEXT_PUBLIC_POSTHOG_UI_HOST: "https://evil.example" }),
+    null,
+  );
+  assert.equal(getPostHogConfig({ ...good, NEXT_PUBLIC_POSTHOG_UI_HOST: undefined }), null);
+});
+
+test("sanitizeEvent drops envelopes whose token, mode or cookieless fields are wrong", () => {
+  const rejected: Record<string, unknown>[] = [
+    { token: "phc_trailing!" },
+    { token: "xphc_abc" },
+    { token: ["phc_public-token_123"] },
+    { $cookieless_mode: false },
+    { $cookieless_mode: "true" },
+    { $process_person_profile: true },
+    { $process_person_profile: undefined },
+    { $raw_user_agent: "" },
+    { $host: "" },
+  ];
+  for (const override of rejected) {
+    assert.equal(
+      sanitizeEvent({ event: "$pageview", properties: { ...ENVELOPE, ...override } }),
+      null,
+      JSON.stringify(override),
+    );
+  }
+  assert.ok(sanitizeEvent({ event: "$pageview", properties: ENVELOPE }));
+});
+
+test("sanitizeEvent rejects non-object input and null properties", () => {
+  for (const input of [null, undefined, 0, "$pageview", { event: 1, properties: ENVELOPE }]) {
+    assert.equal(sanitizeEvent(input), null, String(input));
+  }
+  assert.equal(sanitizeEvent({ event: "$pageview", properties: null }), null);
+  assert.equal(sanitizeEvent({ event: "$pageview" }), null);
+});
+
+test("the path comes from path, then $pathname, then the URL in $current_url", () => {
+  const { path: _path, ...base } = ENVELOPE;
+  const pathOf = (extra: Record<string, unknown>) =>
+    sanitizeEvent({ event: "$pageview", properties: { ...base, ...extra } })?.properties.path;
+  assert.equal(
+    pathOf({ path: "/support", $pathname: "/", $current_url: "https://x.test/" }),
+    "/support",
+  );
+  assert.equal(pathOf({ $pathname: "/support", $current_url: "https://x.test/" }), "/support");
+  assert.equal(pathOf({ $current_url: "https://codeswhat.com/support?a=1#b" }), "/support");
+  assert.equal(pathOf({ $current_url: "https://codeswhat.com/projects/not-a-slug" }), "/_other");
+  assert.equal(pathOf({ $current_url: "not a url" }), "/_other");
+  assert.equal(pathOf({ $current_url: 42 }), "/_other");
+  assert.equal(pathOf({}), "/_other");
+});
+
+test("sanitizeRoute reads only the part before the query or fragment", () => {
+  assert.equal(sanitizeRoute("?tab=1"), "/");
+  assert.equal(sanitizeRoute("#top"), "/");
+  assert.equal(sanitizeRoute("/support?next=https://evil.example:8080/x"), "/support");
+  assert.equal(sanitizeRoute("/support#a:b"), "/support");
+  assert.equal(sanitizeRoute("https://codeswhat.com/support"), "/_other");
+  assert.equal(sanitizeRoute("//codeswhat.com/support"), "/_other");
+});
+
+test("referring domains are bounded to 253 characters and accept one-letter labels", () => {
+  const label = "a".repeat(63);
+  const longest = `${label}.${label}.${label}.${"b".repeat(61)}`;
+  assert.equal(longest.length, 253);
+  const tooLong = `${longest}b`;
+  const referrerOf = (value: string) =>
+    sanitizeEvent({
+      event: "$pageview",
+      properties: { ...ENVELOPE, $referring_domain: value },
+    })?.properties.$referring_domain;
+  assert.equal(referrerOf(longest), longest);
+  assert.equal(referrerOf(tooLong), undefined);
+  assert.equal(referrerOf("a.b"), "a.b");
+  assert.equal(referrerOf("x.example "), undefined);
+});
+
+test("github_org CTAs are valid in the header, hero and footer only", () => {
+  const ctaWith = (placement: string) =>
+    sanitizeEvent({
+      event: "cta activated",
+      properties: { ...ENVELOPE, cta_id: "github_org", placement },
+    });
+  for (const placement of ["header", "hero", "footer"]) {
+    assert.equal(ctaWith(placement)?.properties.placement, placement);
+  }
+  for (const placement of ["services", "support", "projects", ""]) {
+    assert.equal(ctaWith(placement), null, placement);
+  }
+});
+
+test("web vitals keep each finite non-negative metric and drop the rest", () => {
+  const vitalsOf = (extra: Record<string, unknown>) =>
+    sanitizeEvent({ event: "$web_vitals", properties: { ...ENVELOPE, ...extra } });
+  const mixed = vitalsOf({
+    $web_vitals_CLS_value: 0,
+    $web_vitals_FCP_value: 12.5,
+    $web_vitals_INP_value: 40,
+    $web_vitals_LCP_value: -1,
+  });
+  assert.ok(mixed);
+  assert.equal(mixed.properties.$web_vitals_CLS_value, 0);
+  assert.equal(mixed.properties.$web_vitals_FCP_value, 12.5);
+  assert.equal(mixed.properties.$web_vitals_INP_value, 40);
+  assert.equal("$web_vitals_LCP_value" in mixed.properties, false);
+
+  assert.equal(
+    vitalsOf({
+      $web_vitals_CLS_value: Number.NaN,
+      $web_vitals_FCP_value: Number.POSITIVE_INFINITY,
+      $web_vitals_INP_value: "40",
+      $web_vitals_LCP_value: -0.5,
+    }),
+    null,
+  );
+  assert.equal(vitalsOf({}), null);
+});
+
+test("newsletter and client error events only match their own event name and shape", () => {
+  const withProps = (event: string, extra: Record<string, unknown>) =>
+    sanitizeEvent({ event, properties: { ...ENVELOPE, ...extra } });
+  assert.equal(
+    withProps("newsletter submitted", { result: "pending", error_class: "network" }),
+    null,
+  );
+  assert.equal(withProps("newsletter submitted", { result: "error" }), null);
+  assert.equal(
+    withProps("some other event", { error_kind: "error", error_name: "TypeError" }),
+    null,
+  );
+  assert.equal(
+    withProps("client error", { error_kind: "error", error_name: "TypeError" })?.event,
+    "client error",
+  );
+  assert.equal(withProps("client error", { error_kind: "error" }), null);
+  assert.equal(withProps("client error", { error_name: "TypeError" }), null);
+});
+
+test("an opt-out signal is read from function-valued navigators and the GPC flag accepts 1, true and yes", () => {
+  const fn = Object.assign(() => undefined, { doNotTrack: "1" });
+  assert.equal(browserRequestsNoTracking(fn), true);
+  assert.equal(browserRequestsNoTracking({}, fn), true);
+  assert.equal(browserRequestsNoTracking({ globalPrivacyControl: "yes" }), true);
+  assert.equal(browserRequestsNoTracking({ globalPrivacyControl: "1" }), true);
+  assert.equal(browserRequestsNoTracking({ globalPrivacyControl: "0" }), false);
 });

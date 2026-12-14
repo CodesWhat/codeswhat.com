@@ -488,3 +488,246 @@ test("the limiter map is capped and drops the oldest client first", async (t) =>
   assert.equal((await subscribe(good, oldest)).status, 200, "the evicted client starts fresh");
   assert.equal(map.size, 10_000);
 });
+
+function sendRaw(text: string, headers: Record<string, string> = {}) {
+  counter += 1;
+  return POST(
+    new Request("https://codeswhat.com/api/subscribe", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "cf-connecting-ip": `198.19.${(counter >> 8) & 255}.${counter & 255}`,
+        ...headers,
+      },
+      body: text,
+    }),
+  );
+}
+
+test("every rejection returns its status and a fixed client-facing message", async (t) => {
+  muteErrors(t);
+  const expectError = async (response: Response, status: number, error: string) => {
+    assert.equal(response.status, status, error);
+    assert.deepEqual(await response.json(), { error });
+  };
+
+  await expectError(
+    await subscribe(good, { "sec-fetch-site": "cross-site" }),
+    403,
+    "Cross-site requests are not allowed",
+  );
+  await expectError(
+    await subscribe(good, { "content-type": "text/plain" }),
+    415,
+    "Content-Type must be application/json",
+  );
+  await expectError(await sendRaw("{not json"), 400, "Invalid request format");
+  await expectError(await subscribe([]), 400, "Invalid request format");
+  await expectError(await subscribe("text"), 400, "Invalid request format");
+  await expectError(await subscribe({}), 400, "Email address is required");
+  await expectError(
+    await subscribe({ ...good, email: `${"a".repeat(250)}@example.com` }),
+    400,
+    "Email address is too long",
+  );
+  await expectError(
+    await subscribe({ ...good, email: "not-an-email" }),
+    400,
+    "Please enter a valid email address",
+  );
+  await expectError(
+    await subscribe({ ...good, email: "reader@mailinator.com" }),
+    400,
+    "Please use a permanent email address",
+  );
+  delete process.env.TURNSTILE_SECRET_KEY;
+  await expectError(await subscribe(good), 503, UNAVAILABLE);
+  process.env.TURNSTILE_SECRET_KEY = "test-secret-value";
+  siteverifyReply = async () => json({ success: false });
+  await expectError(await subscribe(good), 403, "Verification failed. Please try again.");
+  siteverifyReply = async () => {
+    throw new TypeError("fetch failed");
+  };
+  await expectError(await subscribe(good), 503, UNAVAILABLE);
+});
+
+test("the rate-limit rejection carries its own message", async (t) => {
+  fakeClock(t);
+  const headers = { "cf-connecting-ip": "192.0.2.70" };
+  for (let i = 0; i < 5; i += 1) await subscribe(good, headers);
+  const limited = await subscribe(good, headers);
+  assert.equal(limited.status, 429);
+  assert.deepEqual(await limited.json(), { error: "Too many requests. Please try again later." });
+});
+
+test("success and duplicate responses carry their messages", async (t) => {
+  muteErrors(t);
+  const ok = await subscribe(good);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { message: "What's next? Check your inbox to find out 👀" });
+  octopusReply = async () => json({ title: "Conflict" }, 409);
+  const duplicate = await subscribe(good);
+  assert.equal(duplicate.status, 200);
+  assert.deepEqual(await duplicate.json(), {
+    message: "Hey, you're already on the list! 🎉 No FOMO here.",
+  });
+});
+
+test("a different Origin is cross-site and the matching one is not", async () => {
+  const evil = await subscribe(good, { origin: "https://evil.example" });
+  assert.equal(evil.status, 403);
+  assert.equal((await subscribe(good, { origin: "not a url" })).status, 403);
+  assert.equal((await subscribe(good, { origin: "https://codeswhat.com" })).status, 200);
+  assert.equal((await subscribe(good, { origin: "https://codeswhat.com:8443" })).status, 403);
+});
+
+test("the Host header decides same-origin before the request URL does", async () => {
+  const request = (host: string | null) => {
+    counter += 1;
+    const headers: Record<string, string> = {
+      "content-type": "application/json",
+      origin: "https://codeswhat.com",
+      "cf-connecting-ip": `198.20.${(counter >> 8) & 255}.${counter & 255}`,
+    };
+    if (host !== null) headers.host = host;
+    return POST(
+      new Request("https://internal.local/api/subscribe", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(good),
+      }),
+    );
+  };
+  assert.equal((await request("codeswhat.com")).status, 200);
+  assert.equal((await request("evil.example")).status, 403);
+  // With no Host header the request URL's host is the fallback, and it differs here.
+  assert.equal((await request(null)).status, 403);
+});
+
+test("the content type is matched case-insensitively and ignores parameters", async () => {
+  const response = await subscribe(good, { "content-type": "Application/JSON; charset=UTF-8" });
+  assert.equal(response.status, 200);
+});
+
+test("a 2048-character challenge response is still sent to siteverify", async () => {
+  const response = await subscribe({ ...good, turnstileResponse: "x".repeat(2048) });
+  assert.equal(response.status, 200);
+  assert.equal(siteverifyCalls().length, 1);
+});
+
+test("siteverify is a form POST and sends remoteip only when there is a client IP", async (t) => {
+  fakeClock(t);
+  await send(good);
+  const [call] = siteverifyCalls();
+  assert.equal(call.init?.method, "POST");
+  assert.equal(
+    new Headers(call.init?.headers).get("content-type"),
+    "application/x-www-form-urlencoded",
+  );
+  const sent = new URLSearchParams(String(call.init?.body));
+  assert.equal(sent.has("remoteip"), false);
+  assert.equal(sent.get("secret"), "test-secret-value");
+});
+
+test("a siteverify body that is not a JSON object fails closed with 503", async () => {
+  for (const body of ["ok", true, 7, null]) {
+    siteverifyReply = async () => json(body);
+    assert.equal((await subscribe(good)).status, 503, JSON.stringify(body));
+  }
+  assert.equal(octopusCalls().length, 0);
+});
+
+test("only a timeout or abort from EmailOctopus becomes a 503", async (t) => {
+  muteErrors(t);
+  const replies: Array<[() => Error, number]> = [
+    [() => new DOMException("slow", "TimeoutError"), 503],
+    [() => new DOMException("cancelled", "AbortError"), 503],
+    [() => new DOMException("other", "DataCloneError"), 500],
+    [() => Object.assign(new Error("lookalike"), { name: "AbortError" }), 500],
+  ];
+  for (const [make, status] of replies) {
+    octopusReply = async () => {
+      throw make();
+    };
+    assert.equal((await subscribe(good)).status, status, make().name);
+  }
+});
+
+test("the limiter treats the reset instant as still inside the window", async (t) => {
+  const clock = fakeClock(t);
+  const headers = { "cf-connecting-ip": "192.0.2.80" };
+  for (let i = 0; i < 5; i += 1) await subscribe(good, headers);
+  clock.advance(60_000);
+  assert.equal((await subscribe(good, headers)).status, 429);
+  clock.advance(1);
+  assert.equal((await subscribe(good, headers)).status, 200);
+});
+
+test("an expired bucket resets even when no sweep has run since it was made", async (t) => {
+  const clock = fakeClock(t);
+  const late = { "cf-connecting-ip": "192.0.2.81" };
+  await subscribe(good, { "cf-connecting-ip": "192.0.2.82" }); // sweeps at t0
+  clock.advance(59_000);
+  for (let i = 0; i < 5; i += 1) await subscribe(good, late); // resets at t0+119s
+  assert.equal((await subscribe(good, late)).status, 429);
+  clock.advance(1_000);
+  await subscribe(good); // sweeps at t0+60s
+  clock.advance(59_500); // t0+119.5s: past the reset, before the next sweep
+  assert.equal((await subscribe(good, late)).status, 200);
+});
+
+test("a sweep keeps buckets that are still inside their window", async (t) => {
+  const clock = fakeClock(t);
+  const limiterMap = captureLimiterMap(t);
+  await subscribe(good, { "cf-connecting-ip": "192.0.2.90" }); // sweeps at t0
+  clock.advance(30_000);
+  await subscribe(good, { "cf-connecting-ip": "192.0.2.91" });
+  clock.advance(30_000); // t0+60s: first bucket is exactly at its reset, second has 30s left
+  await subscribe(good, { "cf-connecting-ip": "192.0.2.92" });
+  const map = limiterMap();
+  assert.ok(map);
+  assert.deepEqual(
+    [...map.keys()].sort(),
+    ["192.0.2.90", "192.0.2.91", "192.0.2.92"].map((ip) => `rate-limit:${ip}`),
+  );
+  clock.advance(1);
+  await subscribe(good, { "cf-connecting-ip": "192.0.2.93" });
+  assert.equal(map.has("rate-limit:192.0.2.90"), true, "the sweep only runs once per window");
+  clock.advance(60_000);
+  await subscribe(good, { "cf-connecting-ip": "192.0.2.94" });
+  assert.equal(map.has("rate-limit:192.0.2.90"), false);
+  assert.equal(map.has("rate-limit:192.0.2.92"), false);
+  assert.equal(map.has("rate-limit:192.0.2.94"), true);
+});
+
+test("a renewed bucket counts as the newest when the map is capped", async (t) => {
+  const clock = fakeClock(t);
+  const limiterMap = captureLimiterMap(t);
+  await subscribe(good, { "cf-connecting-ip": "192.0.2.100" }); // sweeps at t0
+  clock.advance(59_000);
+  const renewed = { "cf-connecting-ip": "192.0.2.101" };
+  await subscribe(good, renewed);
+  for (let i = 0; i < 9_997; i += 1) await subscribe(good);
+  clock.advance(1_000);
+  await subscribe(good); // sweeps at t0+60s, dropping only the first bucket
+  clock.advance(59_500); // the renewed bucket has expired but no sweep is due
+  await subscribe(good, renewed);
+  await subscribe(good);
+  await subscribe(good);
+  const map = limiterMap();
+  assert.ok(map);
+  assert.equal(map.size, 10_000);
+  assert.equal(map.has("rate-limit:192.0.2.101"), true, "the renewed bucket outlives older ones");
+});
+
+test("domains accept one-letter labels, several labels, and 63-character labels only", async () => {
+  const label63 = "a".repeat(63);
+  const accepted = ["u@a", "u@a.b", "u@x.y.z", "u@mail.example.com", `u@${label63}.com`];
+  const rejected = [`u@${label63}a.com`, "u@-a.com", "u@a-.com", "u@a..com", "u@.com", "u@a.com."];
+  for (const email of accepted) {
+    assert.equal((await subscribe({ ...good, email })).status, 200, email);
+  }
+  for (const email of rejected) {
+    assert.equal((await subscribe({ ...good, email })).status, 400, email);
+  }
+});
