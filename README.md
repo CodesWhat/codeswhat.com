@@ -29,6 +29,10 @@ push, and the always-run `verify` job is the gate (the required check). CodeQL
 runs on pushes to `main`, pull requests to `main` and `dev`, and weekly. OpenSSF
 Scorecard runs on pushes to `main`, weekly and on branch protection changes.
 
+Renovate (`renovate.json`) opens dependency PRs into `dev` once a week. The CI image and
+the Biome pins update in the same PR as their packages. Playwright, `posthog-js` and major
+versions wait for approval on the Dependency Dashboard issue.
+
 ## Deployment and verification
 
 Vercel's Git integration deploys `main` to production with `frontend/` as the
