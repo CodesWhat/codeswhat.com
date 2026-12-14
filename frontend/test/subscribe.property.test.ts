@@ -165,26 +165,29 @@ test("EmailOctopus is never called unless siteverify answered 2xx with success =
         fc.record({ success: fc.jsonValue(), hostname: fc.jsonValue() }),
         fc.record({ success: fc.constantFrom(true, false, "true", 1, null) }),
         fc.constant({ success: true }),
+        fc.constant('{"success":true}'),
       ),
       fc.oneof(fc.constant("raw"), fc.constant("json")),
       fc.constantFrom(200, 200, 201, 202, 299, 300, 400, 403, 429, 500, 502, 503, 599),
       async (reply, kind, status) => {
         octopusBodies = [];
-        siteverifyReply = () =>
-          kind === "raw"
-            ? new Response(typeof reply === "string" ? reply : "<html>nope", { status })
-            : json(reply, status);
+        const raw = typeof reply === "string" ? reply : "<html>nope";
+        const sent = kind === "raw" ? raw : JSON.stringify(reply);
+        siteverifyReply = () => new Response(sent, { status });
         const response = await post(JSON.stringify(good));
         assert.notEqual(response.status, 500);
         await assertClientJson(response);
+        // Judge the bytes sent, since a raw string can happen to be valid JSON.
+        let parsed: unknown = null;
+        try {
+          parsed = JSON.parse(sent);
+        } catch {}
         const passed =
-          kind === "json" &&
           status >= 200 &&
           status < 300 &&
-          reply !== null &&
-          typeof reply === "object" &&
-          !Array.isArray(reply) &&
-          (reply as { success?: unknown }).success === true;
+          parsed !== null &&
+          typeof parsed === "object" &&
+          (parsed as { success?: unknown }).success === true;
         assert.equal(octopusBodies.length > 0, passed, JSON.stringify({ reply, kind, status }));
       },
     ),
