@@ -178,11 +178,11 @@ test("test:coverage runs every unit suite once and enforces the floor on unloade
   const c8 = JSON.parse(readFileSync(new URL("../.c8rc.json", import.meta.url), "utf8"));
   assert.equal(c8.all, true, "files no test imports must count as 0%");
   assert.equal(c8["check-coverage"], true);
-  // Floors set from the 2026-12-13 baseline (94.55 lines, 96.17 branches, 89.65 functions).
+  // Floors set from the 2026-12-14 numbers (99.89 lines, 97.37 branches, 98.3 functions).
   // Raise them as coverage grows; never lower them.
-  assert.ok(c8.lines >= 93, "line floor");
-  assert.ok(c8.branches >= 95, "branch floor");
-  assert.ok(c8.functions >= 88, "function floor");
+  assert.ok(c8.lines >= 98, "line floor");
+  assert.ok(c8.branches >= 96, "branch floor");
+  assert.ok(c8.functions >= 97, "function floor");
 });
 
 test("the verification guard rejects a removed step or an if:/continue-on-error: bypass", () => {
