@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { chromium, firefox, webkit } from "playwright-core";
+import { SCREENSHOTS } from "../lib/screenshots.ts";
 import { SPECIMEN_EXAMPLES } from "../lib/specimen-examples.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -396,6 +397,27 @@ test("field notes say what a project runs on, and leave the row out for a websit
   await page.goto(`${baseUrl}/projects/systema-machinae`, { waitUntil: "networkidle" });
   assert.equal(await page.getByText("Handling", { exact: true }).count(), 1);
   assert.equal(await row.count(), 0);
+});
+
+test("project screenshots load at the size the page reserved for them", {
+  timeout: 60_000,
+}, async (t) => {
+  const page = await localPage(t);
+  const shots = Object.entries(SCREENSHOTS);
+  assert.equal(shots.length, 5);
+  for (const [slug, shot] of shots) {
+    await page.goto(`${baseUrl}/projects/${slug}`, { waitUntil: "networkidle" });
+    const image = page.getByRole("img", { name: shot.alt, exact: true });
+    await image.scrollIntoViewIfNeeded();
+    await image.evaluate((img) => img.decode());
+    const [reserved, actual] = await image.evaluate((img) => [
+      Number(img.getAttribute("width")) / Number(img.getAttribute("height")),
+      img.naturalWidth / img.naturalHeight,
+    ]);
+    assert.ok(Math.abs(reserved / actual - 1) < 0.01, `${slug}: ${reserved} vs ${actual}`);
+  }
+  await page.goto(`${baseUrl}/projects/sockguard`, { waitUntil: "networkidle" });
+  assert.equal(await page.locator('img[src^="/shots/"]').count(), 0);
 });
 
 test("light is the default paper when the system has no dark preference", {
