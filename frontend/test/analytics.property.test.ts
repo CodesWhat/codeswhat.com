@@ -91,7 +91,9 @@ test("any sequence of calls holds, sends and drops events like the model", async
         assert.deepEqual(sent, expected);
       }
     }),
-    { numRuns: runs(300) },
+    // Each run imports a fresh lib/analytics, and Node never frees one. 1000x (300,000) passed
+    // in CI, so longer runs stop there rather than find the heap limit.
+    { numRuns: Math.min(runs(300), 300_000) },
   );
 });
 
