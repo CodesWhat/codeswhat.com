@@ -483,6 +483,21 @@ test("a merge only updates the size of the prerender that owns the merged file",
   }
 });
 
+test("a delegate with named exports and no default still gets modifyConfig", async () => {
+  const delegateFile = join(dir, "named-delegate.mjs");
+  writeFileSync(
+    delegateFile,
+    "export function modifyConfig(config) { return { ...config, delegated: true }; }\n",
+  );
+  process.env.NEXT_ADAPTER_PATH = delegateFile;
+  const { default: wrapping } = await import("../csp-adapter.mjs?named-delegate");
+  process.env.NEXT_ADAPTER_PATH = adapterFile;
+  assert.deepEqual(await wrapping.modifyConfig({ marker: true }, {}), {
+    marker: true,
+    delegated: true,
+  });
+});
+
 test("without NEXT_ADAPTER_PATH there is no delegate and the config passes through", async () => {
   const saved = process.env.NEXT_ADAPTER_PATH;
   delete process.env.NEXT_ADAPTER_PATH;

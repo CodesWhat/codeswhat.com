@@ -37,6 +37,27 @@ test("foil film: zero-mask pixels are unchanged", () => {
   assert.deepEqual([...image.data], pixels.flat());
 });
 
+test("foil film: pixels past the end of a short mask are left alone", () => {
+  const pixels = [
+    [12, 34, 56, 255],
+    [12, 34, 56, 255],
+  ];
+  const image = buffer(pixels);
+  paintFoilFilmOverlay(image, new Float32Array([1]), 2, 1);
+  assert.notDeepEqual([...image.data.slice(0, 4)], pixels[0], "the masked pixel changes");
+  assert.deepEqual([...image.data.slice(4)], pixels[1], "the pixel the mask doesn't reach doesn't");
+});
+
+test("foil film: dark ink takes much less of the film than a lighter pixel", () => {
+  const change = (grey: number) => {
+    const image = buffer([[grey, grey, grey, 255]]);
+    paintFoilFilmOverlay(image, new Float32Array([1]), 1, 1);
+    return [...image.data.slice(0, 3)].reduce((sum, value) => sum + Math.abs(value - grey), 0);
+  };
+  // Luma 40 is under the ink guard's 54 cut-off, 70 is over it.
+  assert.ok(change(40) < change(70) / 2, `${change(40)} vs ${change(70)}`);
+});
+
 test("foil film: output stays in channel bounds, keeps alpha and changes opaque pixels", () => {
   const w = 16;
   const h = 16;
