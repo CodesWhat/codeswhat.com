@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import fc from "fast-check";
 import { POST } from "../app/api/subscribe/route.ts";
+import { runs } from "./fuzz-runs.mjs";
 
 // Property tests for the subscribe route. The handler takes arbitrary client bytes
 // and arbitrary third-party responses (Turnstile, EmailOctopus), so these generate
@@ -135,7 +136,7 @@ test("arbitrary bodies and content types never throw or return 500", async () =>
         await assertClientJson(response);
       },
     ),
-    { numRuns: 500 },
+    { numRuns: runs(500) },
   );
 });
 
@@ -191,7 +192,7 @@ test("EmailOctopus is never called unless siteverify answered 2xx with success =
         assert.equal(octopusBodies.length > 0, passed, JSON.stringify({ reply, kind, status }));
       },
     ),
-    { numRuns: 500 },
+    { numRuns: runs(500) },
   );
 });
 
@@ -228,7 +229,7 @@ test("a forwarded address is trimmed, lowercase, at most 254 chars, one @, and p
         assert.equal(address.split("@").length, 2, address);
       }
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
   assert.ok(forwarded > 0, "the generator reached EmailOctopus at least once");
 });
@@ -284,7 +285,7 @@ test("EmailOctopus error bodies map by status, never 500, and never reach the cl
         assert.equal(response.status, unavailable ? 503 : 502, `${status} ${body}`);
       }
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });
 

@@ -247,7 +247,7 @@ const workflowFiles = readdirSync(WORKFLOW_DIR).filter((name) => /\.ya?ml$/.test
 const readWorkflow = (name) => readFileSync(new URL(name, WORKFLOW_DIR), "utf8");
 
 test("the security scanning and mutation workflows exist alongside website.yml", () => {
-  for (const name of ["website.yml", "codeql.yml", "mutation.yml"]) {
+  for (const name of ["website.yml", "codeql.yml", "mutation.yml", "fuzz.yml"]) {
     assert.ok(workflowFiles.includes(name), `${name} must exist`);
   }
 });
@@ -354,6 +354,28 @@ test("mutation.yml runs weekly or on demand, never on a push or pull request, on
   assert.doesNotMatch(text, /upload-artifact/);
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   assert.match(pkg.scripts["test:mutation"], /scripts\/mutation\.mjs/);
+});
+
+test("fuzz.yml runs the three property suites at 100x, weekly or on demand, read-only", () => {
+  const text = stripComments(readWorkflow("fuzz.yml"));
+  const { jobs: fuzzJobs, triggers: on } = extractBlocks(text);
+  assert.deepEqual(
+    [...on.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
+    ["workflow_dispatch", "schedule"],
+  );
+  assert.doesNotMatch(text, /\b(pull_request|pull_request_target|push)\b/);
+  assert.equal([...on.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].length, 1, "exactly one schedule");
+  assert.match(text, /^permissions:\n {2}contents: read$/m);
+  assert.doesNotMatch(text, /write/);
+  assert.deepEqual(
+    [...fuzzJobs.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
+    ["fuzz"],
+  );
+  assert.match(fuzzJobs, /^ {6}FUZZ_MULTIPLIER: "100"$/m);
+  assert.match(fuzzJobs, /^ {4}timeout-minutes: (?:[1-9]|[1-5]\d|60)$/m);
+  for (const suite of ["test:support", "test:posthog", "test:subscribe"]) {
+    assert.match(fuzzJobs, new RegExp(`^ {8}run: npm run ${suite}$`, "m"));
+  }
 });
 
 test("tests downloads a pinned gitleaks binary, checks its sha256 and scans history", () => {

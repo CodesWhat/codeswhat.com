@@ -1,0 +1,45 @@
+name: Long fuzz
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 6"
+
+permissions:
+  contents: read
+
+concurrency:
+  # Two runs never overlap. A queued run waits instead of cancelling one in progress.
+  group: fuzz
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    name: fuzz
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      # Scales every fast-check numRuns. A failure log carries the seed and path to replay it.
+      FUZZ_MULTIPLIER: "100"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Fuzz the support, CSP, metadata and theme properties
+        run: npm run test:support
+      - name: Fuzz the PostHog properties
+        run: npm run test:posthog
+      - name: Fuzz the subscribe properties
+        run: npm run test:subscribe
