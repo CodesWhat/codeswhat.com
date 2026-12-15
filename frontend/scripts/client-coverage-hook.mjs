@@ -19,8 +19,9 @@ async function collect(page) {
   let entries;
   try {
     entries = await page.coverage.stopJSCoverage();
-  } catch {
-    return; // the page or browser is already gone
+  } catch (error) {
+    if (page.isClosed()) return; // the page or browser is already gone
+    throw error; // anything else would quietly undercount
   }
   for (const entry of entries) {
     const match = /\/_next\/static\/(.*\.js)/.exec(entry.url);
@@ -49,9 +50,8 @@ function instrumentPage(page) {
     page[method] = async (...args) => {
       if (pagesWithCoverage.has(page)) {
         await collect(page);
-        try {
-          await startCoverage(page);
-        } catch {}
+        // Let a failure here fail the test: swallowing it would drop the rest of its coverage.
+        await startCoverage(page);
       }
       return original(...args);
     };
