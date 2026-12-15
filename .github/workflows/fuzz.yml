@@ -2,6 +2,12 @@ name: Long fuzz
 
 on:
   workflow_dispatch:
+    inputs:
+      multiplier:
+        description: "Scale every property's run count by this (1 to 2000). The schedule uses 100."
+        required: true
+        default: "100"
+        type: string
   schedule:
     - cron: "17 3 * * 6"
 
@@ -17,13 +23,16 @@ jobs:
   fuzz:
     name: fuzz
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 100x takes about 4 minutes and 2000x about 75. Expressions can't do arithmetic, so a
+    # dispatched run gets one ceiling that fits 2000x and the schedule keeps the short one.
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 15 }}
     defaults:
       run:
         working-directory: frontend
     env:
       # Scales every fast-check numRuns. A failure log carries the seed and path to replay it.
-      FUZZ_MULTIPLIER: "100"
+      # The schedule has no inputs, so it falls back to 100.
+      FUZZ_MULTIPLIER: ${{ inputs.multiplier || '100' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,6 +44,16 @@ jobs:
           node-version: 24.x
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Check the multiplier
+        run: |
+          case "$FUZZ_MULTIPLIER" in
+            ""|0*|*[!0-9]*) echo "::error::multiplier must be a whole number from 1 to 2000, got '$FUZZ_MULTIPLIER'"; exit 1 ;;
+          esac
+          if [ "${#FUZZ_MULTIPLIER}" -gt 4 ] || [ "$FUZZ_MULTIPLIER" -gt 2000 ]; then
+            echo "::error::multiplier must be a whole number from 1 to 2000, got '$FUZZ_MULTIPLIER'"
+            exit 1
+          fi
+          echo "Fuzzing at ${FUZZ_MULTIPLIER}x"
       - name: Install dependencies
         run: npm ci --ignore-scripts
       - name: Fuzz the support, CSP, metadata and theme properties
