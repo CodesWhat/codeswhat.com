@@ -391,7 +391,9 @@ test("whatever is in the landing address, only known campaign labels can be sent
       assert.ok(utm_medium === undefined || UTM_MEDIUMS.includes(utm_medium));
       assert.ok(utm_campaign === undefined || /^[a-z0-9-]{1,40}$/.test(utm_campaign));
     }),
-    { numRuns: runs(300) },
+    // Each run imports a fresh copy of the module, and Node never frees one (about 57 KB each).
+    // 1000x would be 300,000 copies and runs out of heap, so this property stops at 30,000.
+    { numRuns: Math.min(runs(300), 30_000) },
   );
 });
 
