@@ -1,15 +1,14 @@
 name: Long fuzz
 
 on:
+  # Manual only: the website doesn't run scheduled fuzzing.
   workflow_dispatch:
     inputs:
       multiplier:
-        description: "Scale every property's run count by this (1 to 2000). The schedule uses 100."
+        description: "Scale every property's run count by this (1 to 2000)."
         required: true
         default: "100"
         type: string
-  schedule:
-    - cron: "17 3 * * 6"
 
 permissions:
   contents: read
@@ -23,16 +22,14 @@ jobs:
   fuzz:
     name: fuzz
     runs-on: ubuntu-latest
-    # 100x takes about 4 minutes and 2000x about 75. Expressions can't do arithmetic, so a
-    # dispatched run gets one ceiling that fits 2000x and the schedule keeps the short one.
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 15 }}
+    # 100x takes about 4 minutes and 1000x about 35, so this fits 2000x.
+    timeout-minutes: 180
     defaults:
       run:
         working-directory: frontend
     env:
       # Scales every fast-check numRuns. A failure log carries the seed and path to replay it.
-      # The schedule has no inputs, so it falls back to 100.
-      FUZZ_MULTIPLIER: ${{ inputs.multiplier || '100' }}
+      FUZZ_MULTIPLIER: ${{ inputs.multiplier }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
