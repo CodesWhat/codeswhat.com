@@ -75,8 +75,8 @@ A project page is put together from a few files in `frontend/lib/`:
   `frontend/public/shots/` as `<slug>-800.webp` and `<slug>-1600.webp`. Only use ones the
   project already publishes, with demo data in them.
 
-The pixel art is in `frontend/components/catalogue/sprites.ts`. The share images in
-`frontend/public/og/` are drawn from the same data but committed as PNGs, so run `npm run og`
+The pixel art is in `frontend/components/catalogue/sprites.ts`. The share images,
+`frontend/public/og.png` and `frontend/public/og/`, are drawn from the same data but committed as PNGs, so run `npm run og`
 after changing anything they show, like a name, tagline, sprite or status.
 
 Analytics uses the shared CodesWhat Public Websites PostHog project through
