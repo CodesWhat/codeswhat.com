@@ -212,6 +212,25 @@ test("production accepts the host from NEXT_PUBLIC_SITE_URL", async () => {
   assert.equal((await subscribe(good)).status, 200);
 });
 
+test("an unparsable NEXT_PUBLIC_SITE_URL leaves only the production hosts", async () => {
+  process.env.VERCEL_ENV = "production";
+  process.env.NEXT_PUBLIC_SITE_URL = "not a url";
+  assert.equal((await subscribe(good)).status, 200, "codeswhat.com still passes");
+  siteverifyReply = async () => json({ success: true, hostname: "not a url" });
+  assert.equal((await subscribe(good)).status, 403, "the bad value isn't trusted as a host");
+});
+
+test("a request with no Content-Type header gets 415", async () => {
+  const response = await POST(
+    new Request("https://codeswhat.com/api/subscribe", {
+      method: "POST",
+      // A byte body sets no Content-Type of its own, unlike a string body.
+      body: new TextEncoder().encode(JSON.stringify(good)),
+    }),
+  );
+  assert.equal(response.status, 415);
+});
+
 test("a hung EmailOctopus is cut off at the 5s deadline and returns 503", async (t) => {
   const requested: number[] = [];
   const realTimeout = AbortSignal.timeout.bind(AbortSignal);
