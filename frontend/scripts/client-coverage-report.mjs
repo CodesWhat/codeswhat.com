@@ -156,7 +156,8 @@ for (const name of components) {
   }
   console.log(
     `${name}: lines ${result.linesCovered}/${result.linesTotal}, arms ${result.armsCovered}/${result.armsTotal}, ` +
-      `uncovered lines: ${result.uncoveredLines.join(",") || "none"}`,
+      `uncovered lines: ${result.uncoveredLines.join(",") || "none"}, ` +
+      `uncovered arms at lines: ${result.uncoveredArms.join(",") || "none"}`,
   );
   const floor = FLOORS[name];
   if (result.linesCovered < floor.lines) {

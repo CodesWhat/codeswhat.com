@@ -1,3 +1,4 @@
+import { spritePaths, spriteScale } from "./sprite-paths.ts";
 import { type Palette, SPRITES } from "./sprites";
 
 const BASE: Palette = { k: "var(--ink)" };
@@ -32,20 +33,8 @@ export function Sprite({
   const colors = { ...BASE, ...art.palette };
   const w = Math.max(...art.rows.map((r) => r.length));
   const h = art.rows.length;
-  const px = fit ? Math.max(1, Math.floor(fit / SET_MAX)) : scale;
-  const paths = new Map<string, string>();
-  art.rows.forEach((row, y) => {
-    let x = 0;
-    while (x < row.length) {
-      const ch = row[x];
-      let end = x + 1;
-      while (end < row.length && row[end] === ch) end++;
-      if (ch !== "." && colors[ch]) {
-        paths.set(ch, `${paths.get(ch) ?? ""}M${x} ${y}h${end - x}v1h-${end - x}z`);
-      }
-      x = end;
-    }
-  });
+  const px = spriteScale(fit, scale, SET_MAX);
+  const paths = spritePaths(art.rows, colors);
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}

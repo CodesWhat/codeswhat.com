@@ -7,7 +7,7 @@ const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), 
 // break = the 2026-12-13 score rounded down to a whole percent, minus 2 points for
 // timeout variation between machines (timeouts count as killed): 92.51 -> 90,
 // 100 -> 98, 97.45 -> 95, 93.21 -> 91. metadata and analytics are from 2026-12-14:
-// 97.87 -> 95, 91.84 -> 89.
+// 97.87 -> 95, 91.84 -> 89. sprite is from 2026-12-15: 100 -> 98.
 export const targets = {
   posthog: {
     mutate: ["lib/posthog-privacy.ts"],
@@ -36,7 +36,7 @@ export const targets = {
     // What search engines and other crawlers read.
     mutate: ["lib/project-schema.ts", "lib/project-meta.ts", "lib/llms.ts", "lib/security-txt.ts"],
     command:
-      "node --experimental-strip-types --test test/metadata.test.ts test/metadata.property.test.ts test/theme-security.property.test.ts test/support.test.ts test/routes.test.ts test/sitemap.test.ts",
+      "node --experimental-strip-types --test test/metadata.test.ts test/metadata.property.test.ts test/security-txt.property.test.ts test/support.test.ts test/routes.test.ts test/sitemap.test.ts",
     break: 95,
   },
   analytics: {
@@ -44,6 +44,12 @@ export const targets = {
     command:
       "node --experimental-strip-types --test test/analytics.test.ts test/posthog-instrumentation.test.mjs",
     break: 89,
+  },
+  sprite: {
+    // The row-run encoder and scale rule behind the catalogue sprites.
+    mutate: ["components/catalogue/sprite-paths.ts"],
+    command: "node --experimental-strip-types --test test/sprite-paths.property.test.ts",
+    break: 98,
   },
 };
 
