@@ -4,6 +4,7 @@ import vm from "node:vm";
 import fc from "fast-check";
 import { buildSecurityTxt } from "../lib/security-txt.ts";
 import { THEME_INIT_SCRIPT } from "../lib/theme-init-script.ts";
+import { runs } from "./fuzz-runs.mjs";
 
 // Property tests for two things the browser trusts blindly: the inline pre-paint theme
 // script (it reads localStorage and matchMedia, both of which can misbehave) and the
@@ -77,7 +78,7 @@ test("theme script never throws and always sets a matching light or dark", () =>
       );
       assert.equal(el.style.colorScheme, el.dataset.theme);
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });
 
@@ -86,7 +87,7 @@ test("theme script: exact saved light/dark always wins over matchMedia", () => {
     fc.property(fc.constantFrom("light", "dark"), media, (value, m) => {
       assert.equal(runScript({ kind: "value", value }, m).dataset.theme, value);
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });
 
@@ -101,7 +102,7 @@ test("theme script: any other saved value follows matchMedia", () => {
         matches ? "dark" : "light",
       );
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });
 
@@ -113,7 +114,7 @@ test("theme script: throwing storage behaves like no saved value", () => {
       assert.equal(thrown.dataset.theme, none.dataset.theme);
       assert.equal(thrown.dataset.theme, expectedTheme({ kind: "value", value: null }, m));
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });
 
@@ -123,7 +124,7 @@ test("theme script: throwing or missing matchMedia gives light unless saved is e
     fc.property(saved, broken, (s, m) => {
       assert.equal(runScript(s, m).dataset.theme, expectedTheme(s, m));
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });
 
@@ -147,7 +148,7 @@ test("security.txt carries the five RFC 9116 fields in order, LF only", () => {
       );
       for (const line of lines) assert.match(line, /^[A-Za-z-]+: \S.*$/);
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });
 
@@ -163,7 +164,7 @@ test("security.txt Expires is a valid ISO date, after now and under 365 days out
       assert.ok(expires > now.getTime(), "must be in the future");
       assert.ok(expires - now.getTime() < 365 * DAY_MS, "must be under a year out");
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });
 
@@ -181,6 +182,6 @@ test("security.txt Contact is mailto, Canonical is https at the well-known path"
       assert.equal(canonical.protocol, "https:");
       assert.equal(canonical.pathname, "/.well-known/security.txt");
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });

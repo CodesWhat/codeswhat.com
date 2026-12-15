@@ -48,6 +48,8 @@ PostHog privacy, analytics loading, support, CSP, subscribe and search metadata 
 Locally, run `npm run test:mutation` in `frontend/` for all six, or `npm run test:mutation -- posthog`
 for one. Targets and floors live in `frontend/stryker.config.mjs`.
 
+The `Long fuzz` workflow reruns the fast-check property tests at 100x their normal run counts weekly and on demand. To fuzz longer locally, set `FUZZ_MULTIPLIER` when you run a suite, for example `FUZZ_MULTIPLIER=50 npm run test:support` in `frontend/`. A failure prints the seed and path, so you can replay it.
+
 Renovate (`renovate.json`) opens dependency PRs into `dev` once a week. The CI image and
 the Biome pins update in the same PR as their packages. Playwright, `posthog-js` and major
 versions wait for approval on the Dependency Dashboard issue.

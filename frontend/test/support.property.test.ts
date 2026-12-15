@@ -3,6 +3,7 @@ import { test } from "node:test";
 import fc from "fast-check";
 import { BASE_URL } from "../lib/site-config.ts";
 import { supportLinksFrom, TIERS, tiersWith, validLink } from "../lib/support.ts";
+import { runs } from "./fuzz-runs.mjs";
 
 // Property tests for the support-link parser. CODESWHAT_SUPPORT_LINKS is an env
 // value we don't control the shape of, and every link it yields becomes an href,
@@ -63,7 +64,7 @@ test("validLink only accepts plain https Stripe Payment Links and never throws",
     fc.property(fc.oneof(anyLink, fc.anything()), (value) => {
       if (validLink(value)) assertSafeLink(value);
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
   assert.equal(validLink("https://buy.stripe.com:8443/x"), false);
   assert.equal(validLink("https://buy.stripe.com/b/abc"), true);
@@ -103,7 +104,7 @@ test("an accepted link still resolves to a Stripe host against the site's own ba
       );
       assert.equal(resolved.href, new URL(value).href);
     }),
-    { numRuns: 2000 },
+    { numRuns: runs(2000) },
   );
 });
 
@@ -132,7 +133,7 @@ test("supportLinksFrom never throws, emits only known tier ids and safe links", 
       assert.equal(({} as Record<string, unknown>)["monthly-5"], undefined, "no pollution");
       assert.equal(({} as Record<string, unknown>).link, undefined);
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });
 
@@ -166,6 +167,6 @@ test("tiersWith keeps the fixed tier table and nulls anything unsafe", () => {
         "the shared table is not mutated",
       );
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });
