@@ -142,11 +142,10 @@
   color: #111827 !important;
 }
 
-/* It can't do anything without JavaScript. */
-@media (scripting: none) {
-  .themeBtn {
-    display: none;
-  }
+/* It can't do anything without JavaScript. The theme script sets data-theme before first
+   paint, so a page without it never ran any. (scripting: none) would miss Safari 16. */
+:global(:root:not([data-theme])) .themeBtn {
+  display: none;
 }
 
 /* shared type */
