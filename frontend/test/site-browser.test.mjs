@@ -2084,6 +2084,28 @@ test("PostHog sends a sanitized CTA event", { timeout: 30_000 }, async (t) => {
   assert.deepEqual(errors, []);
 });
 
+test("PostHog sends sanitized support CTA events from /support", { timeout: 30_000 }, async (t) => {
+  const { page, events } = await posthogPage(t);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${baseUrl}/support`, { waitUntil: "networkidle" });
+  // Both links open a new tab; keep the click on this page so the test only sees the event.
+  await page.evaluate(() => document.addEventListener("click", (event) => event.preventDefault()));
+  await page.getByRole("link", { name: /^Sponsor CodesWhat on GitHub/ }).click();
+  await page.locator('a[href^="https://buy.stripe.com/"]').first().click();
+  const ctas = () => events.filter(({ event }) => event === "cta activated");
+  await waitUntil(() => ctas().length >= 2, "both support CTA events");
+  const sent = ctas().map(({ properties }) => [
+    properties.cta_id,
+    properties.placement,
+    properties.path,
+  ]);
+  assert.deepEqual(sent[0], ["sponsors_github", "support", "/support"]);
+  assert.match(sent[1][0], /^support_(?:monthly|once)-\d+$/);
+  assert.deepEqual(sent[1].slice(1), ["support", "/support"]);
+  assert.deepEqual(errors, []);
+});
+
 for (const [signal, label] of [
   ["gpc", "Global Privacy Control"],
   ["dnt", "Do Not Track"],
