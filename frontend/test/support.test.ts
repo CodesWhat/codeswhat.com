@@ -18,7 +18,7 @@ import {
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
 import { buildSecurityTxt } from "../lib/security-txt.ts";
 import { BASE_URL, PROJECTS, SITE_CONFIG } from "../lib/site-config.ts";
-import { helpFor, SPECIMENS } from "../lib/specimens.ts";
+import { bySlug, helpFor, SPECIMENS } from "../lib/specimens.ts";
 import {
   GITHUB_SPONSORS_URL,
   SYSTEMA,
@@ -389,4 +389,11 @@ test("search engines are told when a project is coming soon or no longer updated
 
   assert.doesNotMatch(projectDescription(released), /Coming soon|No longer updated/);
   assert.equal("creativeWorkStatus" in projectSoftwareNode(released), false);
+});
+
+test("bySlug finds every specimen by its slug and nothing else", () => {
+  for (const specimen of SPECIMENS) assert.equal(bySlug(specimen.slug), specimen);
+  for (const slug of ["", "Drydock", "drydock/", "not-a-project"]) {
+    assert.equal(bySlug(slug), undefined, slug);
+  }
 });
