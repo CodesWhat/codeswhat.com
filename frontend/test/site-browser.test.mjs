@@ -193,7 +193,10 @@ async function turnstilePage(t, mode, page) {
           answers += 1;
           // Like the real widget, the first failure arrives after render returns.
           if (mode === "error-then-pass" && answers === 1) {
-            setTimeout(() => o["error-callback"](), 0);
+            setTimeout(() => {
+              o["error-callback"]();
+              window.__turnstile.errored = true;
+            }, 0);
             return;
           }
           const value = mode === "reject" ? "BAD.RESPONSE" : ${JSON.stringify(TURNSTILE_DUMMY_RESPONSE)};
@@ -741,6 +744,8 @@ test("the footer signup rejects an invalid address without calling the API", {
   const field = page.getByLabel(/A note when something new ships/);
   assert.equal(await field.inputValue(), "", "the field starts empty");
   for (const address of ["a@b", "two words@example.com", "reader@example.com extra"]) {
+    // Start each address on a fresh page so the alert can't be left over from the last one.
+    await page.reload({ waitUntil: "networkidle" });
     await field.fill(address);
     await page.getByRole("button", { name: "Notify me" }).click();
     await page
@@ -1000,6 +1005,8 @@ test("a filled honeypot shows success and never calls the API", {
   // first, not after the field), and Tab from the email field lands on the submit button.
   const trap = page.locator("input[name='website']");
   assert.equal(await trap.evaluate((el) => el.tabIndex), -1, "the trap is out of the tab order");
+  // The button stays disabled until the mount effect runs, and Tab skips a disabled button.
+  await page.getByRole("button", { name: "Notify me" }).and(page.locator(":enabled")).waitFor();
   await field.focus();
   await page.keyboard.press("Tab");
   assert.equal(
@@ -1308,8 +1315,7 @@ test("a widget that failed before the visitor submitted is reset and tried again
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   // Touching the field renders the widget, which errors with nobody waiting on it.
   await (await signupField(page)).focus();
-  await page.waitForFunction(() => window.__turnstile?.options.length === 1);
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  await page.waitForFunction(() => window.__turnstile?.errored === true);
   await signup(page);
   await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
   assert.deepEqual(bodies, [
