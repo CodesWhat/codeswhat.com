@@ -13,8 +13,8 @@ export function spritePaths(
     while (x < row.length) {
       const ch = row[x];
       let end = x + 1;
-      // Stryker disable next-line ConditionalExpression,EqualityOperator: row[row.length] is undefined, which never equals a glyph, so the bound check is redundant
-      while (end < row.length && row[end] === ch) end++;
+      // Past the end row[end] is undefined, which never equals a glyph, so this stops at the row's end.
+      while (row[end] === ch) end++;
       if (ch !== "." && colors[ch]) {
         paths.set(ch, `${paths.get(ch) ?? ""}M${x} ${y}h${end - x}v1h-${end - x}z`);
       }
