@@ -40,6 +40,10 @@ jobs:
       - name: Fuzz the support, CSP, metadata and theme properties
         run: npm run test:support
       - name: Fuzz the PostHog properties
+        # Run every suite even when an earlier one finds a counterexample.
+        if: ${{ !cancelled() }}
         run: npm run test:posthog
       - name: Fuzz the subscribe properties
+        # Run every suite even when an earlier one finds a counterexample.
+        if: ${{ !cancelled() }}
         run: npm run test:subscribe
