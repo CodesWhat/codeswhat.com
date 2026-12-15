@@ -1,9 +1,8 @@
 name: Mutation testing
 
 on:
+  # Manual only: the website doesn't run scheduled mutation testing.
   workflow_dispatch:
-  schedule:
-    - cron: "47 6 * * 3"
 
 permissions:
   contents: read

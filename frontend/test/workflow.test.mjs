@@ -327,17 +327,14 @@ test("codeql.yml scans javascript-typescript and actions on push, PR and a sched
   assert.match(text, /^ {6}actions: read$/m);
 });
 
-test("mutation.yml runs weekly or on demand, never on a push or pull request, one job, no overlap", () => {
+test("mutation.yml runs only on demand, never on a schedule, push or pull request, one job, no overlap", () => {
   const text = stripComments(readWorkflow("mutation.yml"));
   const { jobs: mutationJobs, triggers: on } = extractBlocks(text);
   assert.deepEqual(
     [...on.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
-    ["workflow_dispatch", "schedule"],
+    ["workflow_dispatch"],
   );
-  assert.doesNotMatch(text, /\b(pull_request|pull_request_target|push)\b/);
-  const crons = [...on.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map((m) => m[1]);
-  assert.equal(crons.length, 1, "exactly one schedule");
-  assert.notEqual(crons[0], "23 4 * * 1", "must not share CodeQL's slot");
+  assert.doesNotMatch(text, /\b(pull_request|pull_request_target|push|schedule|cron)\b/);
   assert.match(text, /^permissions:\n {2}contents: read$/m);
   assert.doesNotMatch(text, /write/);
   assert.deepEqual(
@@ -356,28 +353,23 @@ test("mutation.yml runs weekly or on demand, never on a push or pull request, on
   assert.match(pkg.scripts["test:mutation"], /scripts\/mutation\.mjs/);
 });
 
-test("fuzz.yml runs the three property suites at 100x weekly, or a checked multiplier on demand, read-only", () => {
+test("fuzz.yml runs the three property suites only on demand at a checked multiplier, read-only", () => {
   const text = stripComments(readWorkflow("fuzz.yml"));
   const { jobs: fuzzJobs, triggers: on } = extractBlocks(text);
   assert.deepEqual(
     [...on.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
-    ["workflow_dispatch", "schedule"],
+    ["workflow_dispatch"],
   );
-  assert.doesNotMatch(text, /\b(pull_request|pull_request_target|push)\b/);
-  assert.equal([...on.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].length, 1, "exactly one schedule");
+  assert.doesNotMatch(text, /\b(pull_request|pull_request_target|push|schedule|cron)\b/);
   assert.match(text, /^permissions:\n {2}contents: read$/m);
   assert.doesNotMatch(text, /write/);
   assert.deepEqual(
     [...fuzzJobs.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
     ["fuzz"],
   );
-  // A dispatch picks the multiplier; the schedule has no inputs and stays at 100x.
   assert.match(on, /^ {6}multiplier:\n(?: {8}.*\n)* {8}default: "100"$/m);
-  assert.match(fuzzJobs, /^ {6}FUZZ_MULTIPLIER: \$\{\{ inputs\.multiplier \|\| '100' \}\}$/m);
-  assert.match(
-    fuzzJobs,
-    /^ {4}timeout-minutes: \$\{\{ github\.event_name == 'workflow_dispatch' && 180 \|\| 15 \}\}$/m,
-  );
+  assert.match(fuzzJobs, /^ {6}FUZZ_MULTIPLIER: \$\{\{ inputs\.multiplier \}\}$/m);
+  assert.match(fuzzJobs, /^ {4}timeout-minutes: 180$/m);
   // The input reaches the shell only through the environment, and is range-checked before any suite.
   for (const line of fuzzJobs.split("\n").filter((l) => /^ {8}(run:| {2})/.test(l))) {
     assert.doesNotMatch(line, /\$\{\{/, `no expression inside a run script: ${line.trim()}`);
