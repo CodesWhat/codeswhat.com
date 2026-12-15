@@ -6,6 +6,8 @@ const result = spawnSync("npm", ["run", "build"], {
   stdio: "inherit",
   env: {
     ...process.env,
+    // Browser source maps let the client coverage report map chunks back to the .tsx files.
+    CODESWHAT_BROWSER_SOURCE_MAPS: "1",
     // Cloudflare's published always-pass test site key; the browser checks need the widget
     // compiled in. Real keys live only in Vercel.
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",

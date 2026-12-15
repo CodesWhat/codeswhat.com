@@ -28,7 +28,8 @@ errors.
 
 CI (`.github/workflows/website.yml`, `tests` job) runs the unit suites, builds with `build:test`,
 then runs `test:posthog:browser` against an isolated local production server and
-`test:browser:all` on Chromium, Firefox and WebKit. The response contract starts and
+`test:browser:coverage` (Chromium, with a coverage floor on the client components) and
+`test:browser:others` (Firefox and WebKit). The response contract starts and
 stops its own server, or uses the one at `POSTHOG_BROWSER_BASE_URL`;
 it requires a production build made with `npm run build:test`, because `/support` and
 the Turnstile widget read their fixtures at build time.

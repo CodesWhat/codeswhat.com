@@ -158,8 +158,10 @@ jobs:
         run: npm run build:test
       - name: Verify PostHog production response
         run: npm run test:posthog:browser
-      - name: Verify production page and API boundaries (Chromium, Firefox, WebKit)
-        run: npm run test:browser:all
+      - name: Verify production page and API boundaries (Chromium, with client component coverage)
+        run: npm run test:browser:coverage
+      - name: Verify production page and API boundaries (Firefox, WebKit)
+        run: npm run test:browser:others
   verify:
     # Required status check. Always runs and fails closed: it passes only when tests
     # succeeded, or when tests were skipped because a green dev run covers this tree.
