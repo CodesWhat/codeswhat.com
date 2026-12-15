@@ -7,16 +7,10 @@ type TrackedCtaLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
   href: string;
   placement: "header" | "hero" | "footer" | "projects" | "support" | "services";
   /** Must be in ALLOWED_CTA_IDS (lib/posthog-privacy.ts) or the sanitizer drops the event. */
-  ctaId?: string;
+  ctaId: string;
 };
 
-export function TrackedCtaLink({
-  placement,
-  ctaId = "github_org",
-  href,
-  onClick,
-  ...props
-}: TrackedCtaLinkProps) {
+export function TrackedCtaLink({ placement, ctaId, href, onClick, ...props }: TrackedCtaLinkProps) {
   return (
     <a
       {...props}

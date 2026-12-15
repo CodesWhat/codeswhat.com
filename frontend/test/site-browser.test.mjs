@@ -1833,6 +1833,8 @@ test("a signup the server can't explain gets a plain message and a fixed error c
 
 test("PostHog sends a sanitized CTA event", { timeout: 30_000 }, async (t) => {
   const { page, events } = await posthogPage(t);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   await page.evaluate(() => document.addEventListener("click", (event) => event.preventDefault()));
   await page
@@ -1843,6 +1845,8 @@ test("PostHog sends a sanitized CTA event", { timeout: 30_000 }, async (t) => {
   const cta = events.find((event) => event.event === "cta activated");
   assert.equal(cta.properties.cta_id, "github_org");
   assert.equal(cta.properties.path, "/");
+  // no caller passes its own onClick, so the click handler has to cope with none
+  assert.deepEqual(errors, []);
 });
 
 for (const [signal, label] of [
