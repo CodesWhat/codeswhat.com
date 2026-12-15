@@ -356,7 +356,7 @@ test("mutation.yml runs weekly or on demand, never on a push or pull request, on
   assert.match(pkg.scripts["test:mutation"], /scripts\/mutation\.mjs/);
 });
 
-test("fuzz.yml runs the three property suites at 100x, weekly or on demand, read-only", () => {
+test("fuzz.yml runs the three property suites at 100x weekly, or a checked multiplier on demand, read-only", () => {
   const text = stripComments(readWorkflow("fuzz.yml"));
   const { jobs: fuzzJobs, triggers: on } = extractBlocks(text);
   assert.deepEqual(
@@ -371,8 +371,22 @@ test("fuzz.yml runs the three property suites at 100x, weekly or on demand, read
     [...fuzzJobs.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
     ["fuzz"],
   );
-  assert.match(fuzzJobs, /^ {6}FUZZ_MULTIPLIER: "100"$/m);
-  assert.match(fuzzJobs, /^ {4}timeout-minutes: (?:[1-9]|[1-5]\d|60)$/m);
+  // A dispatch picks the multiplier; the schedule has no inputs and stays at 100x.
+  assert.match(on, /^ {6}multiplier:\n(?: {8}.*\n)* {8}default: "100"$/m);
+  assert.match(fuzzJobs, /^ {6}FUZZ_MULTIPLIER: \$\{\{ inputs\.multiplier \|\| '100' \}\}$/m);
+  assert.match(
+    fuzzJobs,
+    /^ {4}timeout-minutes: \$\{\{ github\.event_name == 'workflow_dispatch' && 180 \|\| 15 \}\}$/m,
+  );
+  // The input reaches the shell only through the environment, and is range-checked before any suite.
+  for (const line of fuzzJobs.split("\n").filter((l) => /^ {8}(run:| {2})/.test(l))) {
+    assert.doesNotMatch(line, /\$\{\{/, `no expression inside a run script: ${line.trim()}`);
+  }
+  assert.match(fuzzJobs, /-gt 2000/);
+  assert.ok(
+    fuzzJobs.indexOf("Check the multiplier") < fuzzJobs.indexOf("npm run test:support"),
+    "the multiplier check must run before the suites",
+  );
   for (const suite of ["test:support", "test:posthog", "test:subscribe"]) {
     assert.match(fuzzJobs, new RegExp(`^ {8}run: npm run ${suite}$`, "m"));
   }
