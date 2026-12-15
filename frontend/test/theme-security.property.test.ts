@@ -40,16 +40,22 @@ function runScript(s: Saved, m: Media) {
     style: {} as Record<string, unknown>,
   };
   const window: Record<string, unknown> = {};
-  if (m.kind === "matches") window.matchMedia = () => ({ matches: m.matches });
+  // Only the dark-scheme query and the "theme" key (ThemeToggle's setItem key) answer, so a
+  // script that asks for anything else is caught rather than handed the case's value.
+  if (m.kind === "matches") {
+    window.matchMedia = (query: string) => ({
+      matches: query === "(prefers-color-scheme: dark)" ? m.matches : false,
+    });
+  }
   if (m.kind === "throws") {
     window.matchMedia = () => {
       throw new Error("matchMedia blocked");
     };
   }
   const localStorage = {
-    getItem: () => {
+    getItem: (key: string) => {
       if (s.kind === "throws") throw new Error("storage blocked");
-      return s.value;
+      return key === "theme" ? s.value : null;
     },
   };
   vm.runInNewContext(THEME_INIT_SCRIPT, { localStorage, window, document: { documentElement } });
@@ -173,7 +179,7 @@ test("security.txt Contact is mailto, Canonical is https at the well-known path"
       assert.match(fields.Contact, /^mailto:[^@\s]+@[^@\s]+$/);
       const canonical = new URL(fields.Canonical);
       assert.equal(canonical.protocol, "https:");
-      assert.ok(fields.Canonical.endsWith("/.well-known/security.txt"));
+      assert.equal(canonical.pathname, "/.well-known/security.txt");
     }),
     { numRuns: 1000 },
   );
