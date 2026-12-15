@@ -448,6 +448,24 @@ test("without cf-connecting-ip the first x-forwarded-for hop is the key", async 
   assert.equal((await send(good, { "x-forwarded-for": "192.0.2.32" })).status, 200);
 });
 
+test("a first x-forwarded-for hop padded with spaces is the same client", async (t) => {
+  fakeClock(t);
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await send(good, { "x-forwarded-for": "192.0.2.33" })).status, 200);
+  }
+  assert.equal((await send(good, { "x-forwarded-for": "192.0.2.33 , 10.0.0.1" })).status, 429);
+});
+
+test("the JSON media type matches regardless of case, parameters and padding", async () => {
+  for (const contentType of [
+    "APPLICATION/JSON",
+    "Application/Json; charset=utf-8",
+    "application/json ;charset=utf-8",
+  ]) {
+    assert.equal((await subscribe(good, { "content-type": contentType })).status, 200, contentType);
+  }
+});
+
 test("headerless requests share the unknown bucket", async (t) => {
   fakeClock(t);
   for (let i = 0; i < 5; i += 1) assert.equal((await send(good)).status, 200);
