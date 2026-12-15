@@ -31,6 +31,8 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // Only the test build sets this (scripts/build-test.mjs); the client coverage report needs the maps.
+  productionBrowserSourceMaps: process.env.CODESWHAT_BROWSER_SOURCE_MAPS === "1",
   // Wraps Vercel's adapter (found through NEXT_ADAPTER_PATH) so the hashes land in the
   // headers before Vercel reads them. Dev has no placeholder to fill.
   adapterPath: isDevelopment ? undefined : path.join(process.cwd(), "csp-adapter.mjs"),

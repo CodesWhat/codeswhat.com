@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 import { test } from "node:test";
 import fc from "fast-check";
 import { ALLOWED_ROUTES, sanitizeEvent, UTM_MEDIUMS, UTM_SOURCES } from "../lib/posthog-privacy.ts";
+import { runs } from "./fuzz-runs.mjs";
 
 // Runs the real instrumentation-client.ts and real privacy helpers. Only the
 // posthog-js SDK is replaced, by a recorder on globalThis.
@@ -390,7 +391,7 @@ test("whatever is in the landing address, only known campaign labels can be sent
       assert.ok(utm_medium === undefined || UTM_MEDIUMS.includes(utm_medium));
       assert.ok(utm_campaign === undefined || /^[a-z0-9-]{1,40}$/.test(utm_campaign));
     }),
-    { numRuns: 300 },
+    { numRuns: runs(300) },
   );
 });
 
@@ -430,6 +431,6 @@ test("a navigation to any address sends at most one known path", async () => {
         if (origin !== "https://codeswhat.com") assert.equal(properties.path, "/_other");
       }
     }),
-    { numRuns: 2000 },
+    { numRuns: runs(2000) },
   );
 });

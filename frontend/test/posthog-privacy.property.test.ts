@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
 import { ALLOWED_ROUTES, sanitizeEvent, sanitizeRoute } from "../lib/posthog-privacy.ts";
+import { runs } from "./fuzz-runs.mjs";
 
 // Property tests for the analytics privacy envelope. sanitizeEvent receives
 // whatever the browser SDK (or a tampered client) hands it, so these generate
@@ -82,7 +83,7 @@ test("sanitizeEvent never throws and only emits allowlisted keys with primitive 
       }
       assert.ok(ROUTES.has(String(result.properties.path)));
     }),
-    { numRuns: 500 },
+    { numRuns: runs(500) },
   );
 });
 
@@ -93,7 +94,7 @@ test("sanitizeEvent never forwards attacker-controlled free text", () => {
       if (result === null) return;
       assert.ok(!JSON.stringify(result.properties).includes(SECRET));
     }),
-    { numRuns: 500 },
+    { numRuns: runs(500) },
   );
 });
 
@@ -102,6 +103,6 @@ test("sanitizeRoute only ever returns an allowed route or /_other", () => {
     fc.property(fc.oneof(fc.string(), fc.webUrl(), anything), (input) => {
       assert.ok(ROUTES.has(sanitizeRoute(input)));
     }),
-    { numRuns: 1000 },
+    { numRuns: runs(1000) },
   );
 });

@@ -36,7 +36,7 @@ export const targets = {
     // What search engines and other crawlers read.
     mutate: ["lib/project-schema.ts", "lib/project-meta.ts", "lib/llms.ts", "lib/security-txt.ts"],
     command:
-      "node --experimental-strip-types --test test/metadata.test.ts test/metadata.property.test.ts test/support.test.ts test/routes.test.ts test/sitemap.test.ts",
+      "node --experimental-strip-types --test test/metadata.test.ts test/metadata.property.test.ts test/theme-security.property.test.ts test/support.test.ts test/routes.test.ts test/sitemap.test.ts",
     break: 95,
   },
   analytics: {

@@ -19,7 +19,7 @@
     "check:all": "biome check . && npm run type-check",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "test:support": "node --experimental-strip-types --test test/support.test.ts test/metadata.test.ts test/sitemap.test.ts test/routes.test.ts test/site-data.test.ts test/csp-adapter.test.mjs test/csp-adapter.property.test.mjs test/support.property.test.ts test/metadata.property.test.ts",
+    "test:support": "node --experimental-strip-types --test test/support.test.ts test/metadata.test.ts test/sitemap.test.ts test/routes.test.ts test/site-data.test.ts test/csp-adapter.test.mjs test/csp-adapter.property.test.mjs test/support.property.test.ts test/metadata.property.test.ts test/theme-security.property.test.ts",
     "test:subscribe": "node --experimental-strip-types --import ./test/resolve-next-server.mjs --test test/subscribe-turnstile.test.ts test/subscribe.property.test.ts",
     "test:scene": "node --experimental-strip-types --test test/scene.test.mjs test/mylar-pixels.test.ts",
     "test:posthog": "node --experimental-strip-types --test test/posthog.test.ts test/analytics.test.ts test/analytics.property.test.ts test/posthog-source.test.mjs test/posthog-instrumentation.test.mjs test/posthog-privacy.property.test.ts",
@@ -28,6 +28,8 @@
     "test:posthog:browser": "node --test test/posthog-browser.test.mjs",
     "test:browser": "node --test test/site-browser.test.mjs",
     "test:browser:all": "BROWSER_ENGINE=chromium npm run test:browser && BROWSER_ENGINE=firefox npm run test:browser && BROWSER_ENGINE=webkit npm run test:browser",
+    "test:browser:others": "BROWSER_ENGINE=firefox npm run test:browser && BROWSER_ENGINE=webkit npm run test:browser",
+    "test:browser:coverage": "node -e \"fs.rmSync('coverage/client',{recursive:true,force:true})\" && CLIENT_COVERAGE_DIR=coverage/client BROWSER_ENGINE=chromium node --import ./scripts/client-coverage-hook.mjs --test --test-isolation=none test/site-browser.test.mjs && CLIENT_COVERAGE_DIR=coverage/client node scripts/client-coverage-report.mjs",
     "audit:links": "node scripts/audit-links.mjs",
     "og": "node scripts/generate-og.mjs",
     "coin": "node scripts/capture-assets.mjs --subject coin",
@@ -45,7 +47,9 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@babel/parser": "8.0.10",
     "@biomejs/biome": "2.6.10",
+    "@jridgewell/trace-mapping": "0.3.31",
     "@stryker-mutator/core": "10.1.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",

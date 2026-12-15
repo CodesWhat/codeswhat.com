@@ -163,7 +163,9 @@ async function localPage(t) {
 // Stands in for Cloudflare's api.js, served through the page's real CSP. Modes
 // mirror the widget: "pass" hands back the dummy response the always-pass keys
 // issue, "reject" hands back a value siteverify refuses, "error" fires the
-// error callback. Each render and reset is recorded for the assertions.
+// error callback, "error-then-pass" errors the first answer (after render returns)
+// and passes every later one, "manual" answers only when the test calls
+// window.__turnstile.answer("pass" | "error"). Each render and reset is recorded for the assertions.
 async function turnstilePage(t, mode, page) {
   page ??= await localPage(t);
   const requests = [];
@@ -184,13 +186,32 @@ async function turnstilePage(t, mode, page) {
         const mode = ${JSON.stringify(mode === "empty-then-pass" ? "pass" : mode)};
         const options = [];
         let resets = 0;
+        let answers = 0;
         const answer = (o) => {
           if (mode === "error") return o["error-callback"]();
-          if (mode === "withhold") return;
+          if (mode === "withhold" || mode === "manual") return;
+          answers += 1;
+          // Like the real widget, the first failure arrives after render returns.
+          if (mode === "error-then-pass" && answers === 1) {
+            setTimeout(() => {
+              o["error-callback"]();
+              window.__turnstile.errored = true;
+            }, 0);
+            return;
+          }
           const value = mode === "reject" ? "BAD.RESPONSE" : ${JSON.stringify(TURNSTILE_DUMMY_RESPONSE)};
           setTimeout(() => o.callback(value), 0);
         };
-        window.__turnstile = { options, resets: () => resets };
+        window.__turnstile = {
+          options,
+          resets: () => resets,
+          // "manual" mode: the test decides when the latest widget answers.
+          answer(kind) {
+            const o = options[options.length - 1];
+            if (kind === "error") return o["error-callback"]();
+            return o.callback(${JSON.stringify(TURNSTILE_DUMMY_RESPONSE)});
+          },
+        };
         window.turnstile = {
           render(el, o) {
             options.push(o);
@@ -720,12 +741,18 @@ test("the footer signup rejects an invalid address without calling the API", {
     if (request.url().includes("/api/subscribe")) calls.push(request.url());
   });
   await page.goto(baseUrl, { waitUntil: "networkidle" });
-  await page.getByLabel(/A note when something new ships/).fill("a@b");
-  await page.getByRole("button", { name: "Notify me" }).click();
-  await page
-    .getByRole("alert")
-    .filter({ hasText: "valid email address" })
-    .waitFor({ timeout: 5_000 });
+  const field = page.getByLabel(/A note when something new ships/);
+  assert.equal(await field.inputValue(), "", "the field starts empty");
+  for (const address of ["a@b", "two words@example.com", "reader@example.com extra"]) {
+    // Start each address on a fresh page so the alert can't be left over from the last one.
+    await page.reload({ waitUntil: "networkidle" });
+    await field.fill(address);
+    await page.getByRole("button", { name: "Notify me" }).click();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "valid email address" })
+      .waitFor({ timeout: 5_000 });
+  }
   assert.deepEqual(calls, []);
 });
 
@@ -974,11 +1001,28 @@ test("a filled honeypot shows success and never calls the API", {
     (el) => Object.keys(el).some((key) => key.startsWith("__reactProps$")),
     handle,
   );
+  // Tab never reaches the trap: it's out of the tab order (a positive tabIndex would put it
+  // first, not after the field), and Tab from the email field lands on the submit button.
+  const trap = page.locator("input[name='website']");
+  assert.equal(await trap.evaluate((el) => el.tabIndex), -1, "the trap is out of the tab order");
+  // The button stays disabled until the mount effect runs, and Tab skips a disabled button.
+  await page.getByRole("button", { name: "Notify me" }).and(page.locator(":enabled")).waitFor();
+  await field.focus();
+  await page.keyboard.press("Tab");
+  assert.equal(
+    await page.evaluate(() => {
+      const el = document.activeElement;
+      return `${el?.tagName} ${el?.getAttribute("type")}`;
+    }),
+    "BUTTON submit",
+    "the trap can't be reached with Tab",
+  );
   // The trap is hidden from people, so force the fill the way a bot's script would.
-  await page.locator("input[name='website']").fill("https://spam.example", { force: true });
+  await trap.fill("https://spam.example", { force: true });
   await field.fill("bot@example.com");
   await page.getByRole("button", { name: "Notify me" }).click();
   await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole("button", { name: "Subscribed" }).isDisabled(), true);
   assert.deepEqual(calls, []);
 });
 
@@ -1058,11 +1102,22 @@ test("a signup request that never answers times out and the form can retry", {
   });
   await page.clock.install();
   await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  // An error message from an earlier try is cleared once the next one starts.
+  await signup(page, "a@b");
+  await page.getByRole("alert").filter({ hasText: "valid email" }).waitFor({ timeout: 5_000 });
   // The deadline is armed just before the POST, so don't move the clock until it's out.
   const posted = page.waitForRequest("**/api/subscribe", { timeout: 5_000 });
   await signup(page);
   await posted;
-  await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
+  const waiting = page.getByRole("button", { name: "Subscribing..." });
+  await waiting.waitFor({ timeout: 5_000 });
+  assert.equal(await waiting.isDisabled(), true);
+  assert.equal(await (await signupField(page)).isDisabled(), true);
+  const note = page
+    .locator("form", { has: page.locator("#signup-email") })
+    .locator("p[data-state]");
+  assert.equal(await note.getAttribute("data-state"), "loading");
+  assert.equal(await note.textContent(), "");
   await page.clock.fastForward(16_000);
   await page.getByRole("alert").filter({ hasText: "That took too long" }).waitFor({
     timeout: 5_000,
@@ -1240,6 +1295,93 @@ test("a widget that fails to render is rendered again on the next try", {
   await signup(page);
   await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
   assert.equal(await page.evaluate(() => window.__turnstile.options.length), 2);
+});
+
+test("a widget that failed before the visitor submitted is reset and tried again", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "error-then-pass");
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const bodies = [];
+  await page.route("**/api/subscribe", (route) => {
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: true }),
+    });
+  });
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  // Touching the field renders the widget, which errors with nobody waiting on it.
+  await (await signupField(page)).focus();
+  await page.waitForFunction(() => window.__turnstile?.errored === true);
+  await signup(page);
+  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  assert.deepEqual(bodies, [
+    { email: "reader@example.com", turnstileResponse: TURNSTILE_DUMMY_RESPONSE },
+  ]);
+  assert.ok((await page.evaluate(() => window.__turnstile.resets())) >= 1);
+  assert.deepEqual(errors, []);
+});
+
+test("an old 120s challenge timer doesn't cancel a newer wait", { timeout: 30_000 }, async (t) => {
+  const { page } = await turnstilePage(t, "manual");
+  const answers = [
+    { status: 503, body: { error: "Try later" } },
+    { status: 503, body: { error: "Try later" } },
+    { status: 200, body: { ok: true } },
+  ];
+  let calls = 0;
+  await page.route("**/api/subscribe", (route) => {
+    const { status, body } = answers[calls];
+    calls += 1;
+    return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await page.clock.install();
+  await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  // Waits for the form to be waiting on the widget, then answers it. The tick uses a
+  // message channel because the page's timers are on the fake clock.
+  const answer = async (kind) => {
+    await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
+    await page.waitForFunction(() => window.__turnstile?.options.length >= 1);
+    await page.evaluate(async (which) => {
+      await new Promise((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => resolve();
+        channel.port2.postMessage(0);
+      });
+      window.__turnstile.answer(which);
+    }, kind);
+  };
+  const notify = () => page.getByRole("button", { name: "Notify me" });
+  const tryLater = () => page.getByRole("alert").filter({ hasText: "Try later" });
+
+  await signup(page);
+  await answer("pass");
+  await tryLater().waitFor({ timeout: 5_000 });
+  await page.clock.fastForward(60_000);
+  await notify().click();
+  await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
+  // The first wait's 120s timer would fire here.
+  await page.clock.fastForward(61_000);
+  await answer("pass");
+  await waitUntil(() => calls === 2, "the second request");
+  await tryLater().waitFor({ timeout: 5_000 });
+
+  await notify().click();
+  await answer("error");
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Couldn't finish the human check" })
+    .waitFor({ timeout: 5_000 });
+  await page.clock.fastForward(60_000);
+  await notify().click();
+  await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
+  await page.clock.fastForward(61_000);
+  await answer("pass");
+  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  assert.equal(calls, 3);
 });
 
 test("an answer that expired is never sent", { timeout: 30_000 }, async (t) => {
@@ -1831,8 +1973,103 @@ test("a signup the server can't explain gets a plain message and a fixed error c
   assert.doesNotMatch(JSON.stringify(events), /reader@example|Bad gateway/);
 });
 
+test("each kind of signup refusal gets its own error class", { timeout: 30_000 }, async (t) => {
+  const { page, events } = await posthogPage(t);
+  await turnstilePage(t, "pass", page);
+  const answers = [
+    [429, "application/json", JSON.stringify({ error: "Too many tries" }), "Too many tries"],
+    [400, "application/json", JSON.stringify({ error: "Bad address" }), "Bad address"],
+    [
+      422,
+      "application/json",
+      JSON.stringify({ error: "Refresh and try again" }),
+      "Refresh and try again",
+    ],
+    [
+      403,
+      "application/json",
+      JSON.stringify({ error: "Verification failed" }),
+      "Verification failed",
+    ],
+    [502, "application/json", "null", "Something went wrong. Try again."],
+  ];
+  let calls = 0;
+  await page.route("**/api/subscribe", (route) => {
+    const [status, contentType, body] = answers[calls];
+    calls += 1;
+    return route.fulfill({ status, contentType, body });
+  });
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await signup(page);
+  for (const [index, [, , , text]] of answers.entries()) {
+    if (index > 0) await page.getByRole("button", { name: "Notify me" }).click();
+    await page.getByRole("alert").filter({ hasText: text }).waitFor({ timeout: 5_000 });
+  }
+  assert.equal(calls, 5);
+  const signups = () => events.filter(({ event }) => event === "newsletter submitted");
+  await waitUntil(() => signups().length >= 5, "five signup events");
+  assert.deepEqual(
+    signups().map(({ properties }) => properties.error_class),
+    ["rate_limited", "invalid_email", "verification_missing", "verification_failed", "unavailable"],
+  );
+  assert.deepEqual(
+    signups().map(({ properties }) => properties.result),
+    ["error", "error", "error", "error", "error"],
+  );
+});
+
+test("signup events say what happened, and a recovered form says it's done", {
+  timeout: 30_000,
+}, async (t) => {
+  const { page, events } = await posthogPage(t);
+  await turnstilePage(t, "pass", page);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const bodies = [];
+  let calls = 0;
+  await page.route("**/api/subscribe", (route) => {
+    calls += 1;
+    if (calls === 1) return route.abort("failed");
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: true, message: "Subscribed" }),
+    });
+  });
+  const address = `R${"a".repeat(241)}@Example.com`;
+  assert.equal(address.length, 254);
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await signup(page, address);
+  await page.getByRole("alert").filter({ hasText: "Network error" }).waitFor({ timeout: 5_000 });
+  const signups = () => events.filter(({ event }) => event === "newsletter submitted");
+  await waitUntil(() => signups().length >= 1, "the failure event");
+  assert.equal(signups()[0].properties.result, "error");
+  assert.equal(signups()[0].properties.error_class, "network");
+
+  await page.getByRole("button", { name: "Notify me" }).click();
+  const done = "Thanks. Check your inbox to find out what's next.";
+  const note = page.getByRole("status").filter({ hasText: "Check your inbox" });
+  await note.waitFor({ timeout: 5_000 });
+  assert.equal((await note.textContent()).trim(), done, "not the server's own message");
+  const subscribed = page.getByRole("button", { name: "Subscribed" });
+  assert.equal(await subscribed.isVisible(), true);
+  assert.equal(await subscribed.isDisabled(), true);
+  assert.equal(await (await signupField(page)).inputValue(), "");
+  assert.deepEqual(
+    bodies.map((body) => body.email),
+    [address.toLowerCase()],
+  );
+  await waitUntil(() => signups().length >= 2, "the success event");
+  assert.equal(signups()[1].properties.result, "success");
+  assert.equal(Object.hasOwn(signups()[1].properties, "error_class"), false);
+  assert.deepEqual(errors, []);
+});
+
 test("PostHog sends a sanitized CTA event", { timeout: 30_000 }, async (t) => {
   const { page, events } = await posthogPage(t);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   await page.evaluate(() => document.addEventListener("click", (event) => event.preventDefault()));
   await page
@@ -1843,6 +2080,8 @@ test("PostHog sends a sanitized CTA event", { timeout: 30_000 }, async (t) => {
   const cta = events.find((event) => event.event === "cta activated");
   assert.equal(cta.properties.cta_id, "github_org");
   assert.equal(cta.properties.path, "/");
+  // no caller passes its own onClick, so the click handler has to cope with none
+  assert.deepEqual(errors, []);
 });
 
 for (const [signal, label] of [

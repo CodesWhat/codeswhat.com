@@ -15,8 +15,11 @@ Run `npm run build:test`, then `npm run test:browser` to check the production pa
 and invalid newsletter input. The browser check runs axe's accessibility rules on every page, in
 light and dark. It uses the existing Playwright
 dependency with installed Chromium or Chrome. `build:test` bakes in the support and
-Turnstile fixtures the page reads at build time. CI runs `npm run test:browser:all`,
-which repeats it on Chromium, Firefox and WebKit. It uses a temporary local
+Turnstile fixtures the page reads at build time. CI runs `npm run test:browser:coverage`
+(Chromium) and `npm run test:browser:others` (Firefox and WebKit); `test:browser:all` runs all
+three locally. The coverage run also measures the five `.tsx` client components the c8 floor can't
+see, through browser source maps that only `build:test` turns on, and fails if any drops below the
+floors in `frontend/scripts/client-coverage-report.mjs`. It uses a temporary local
 server and blocks external requests.
 The root Lefthook configuration runs staged Biome checks and typechecking at
 commit time, plus gitleaks on staged changes when it's installed. Pre-push runs
@@ -44,6 +47,8 @@ The `Mutation testing` workflow runs Stryker weekly and on demand, in one job, a
 PostHog privacy, analytics loading, support, CSP, subscribe and search metadata modules. Each target fails below its own floor.
 Locally, run `npm run test:mutation` in `frontend/` for all six, or `npm run test:mutation -- posthog`
 for one. Targets and floors live in `frontend/stryker.config.mjs`.
+
+The `Long fuzz` workflow reruns the fast-check property tests at 100x their normal run counts weekly and on demand. To fuzz longer locally, set `FUZZ_MULTIPLIER` when you run a suite, for example `FUZZ_MULTIPLIER=50 npm run test:support` in `frontend/`. A failure prints the seed and path, so you can replay it.
 
 Renovate (`renovate.json`) opens dependency PRs into `dev` once a week. The CI image and
 the Biome pins update in the same PR as their packages. Playwright, `posthog-js` and major
