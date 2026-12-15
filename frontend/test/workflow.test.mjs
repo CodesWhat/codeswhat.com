@@ -42,7 +42,8 @@ const REQUIRED_RUNS = [
   "npm run test:coverage",
   "node --test test/workflow.test.mjs",
   "npm run test:posthog:browser",
-  "npm run test:browser:all",
+  "npm run test:browser:coverage",
+  "npm run test:browser:others",
 ];
 
 function verificationProblems(verify) {
@@ -125,10 +126,13 @@ test("triggers have no paths or paths-ignore filters", () => {
 
 test("tests runs all three browser engines from the Playwright image, with no install step", () => {
   assert.doesNotMatch(testsJob, /playwright(-core)?\/cli\.js install|playwright install/);
-  assert.match(testsJob, /npm run test:browser:all/);
+  assert.match(testsJob, /npm run test:browser:coverage/);
+  assert.match(testsJob, /npm run test:browser:others/);
+  assert.doesNotMatch(testsJob, /npm run test:browser:all/);
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  for (const engine of ["chromium", "firefox", "webkit"]) {
-    assert.match(pkg.scripts["test:browser:all"], new RegExp(`BROWSER_ENGINE=${engine}\\b`));
+  assert.match(pkg.scripts["test:browser:coverage"], /BROWSER_ENGINE=chromium\b/);
+  for (const engine of ["firefox", "webkit"]) {
+    assert.match(pkg.scripts["test:browser:others"], new RegExp(`BROWSER_ENGINE=${engine}\\b`));
   }
 });
 
