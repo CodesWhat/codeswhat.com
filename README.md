@@ -31,8 +31,9 @@ from `dev` to `main`. Preserve the same tested content through promotion.
 The `Website contracts` workflow checks pull requests and pushes to `dev` and
 `main`. The test work runs in a `tests` job inside the digest-pinned Playwright
 container. A `reuse` job skips it when the exact tree already passed on a `dev`
-push, and the always-run `verify` job is the gate (the required check). CodeQL
-runs on pushes to `main`, pull requests to `main` and `dev`, and weekly.
+push, and the always-run `verify` job is the gate: it's the required check on both `dev`
+and `main`, and a PR has to be up to date with its base before it can merge. CodeQL runs on
+pushes to `main`, pull requests to `main` and `dev`, and weekly.
 
 The `tests` job runs the scene, PostHog, support and subscribe unit suites through
 `npm run test:coverage` in `frontend/`. It fails if line, branch or function coverage of
@@ -64,14 +65,19 @@ headers or rendering.
 
 A project page is put together from a few files in `frontend/lib/`:
 
+- `project-slugs.ts` lists every project, in the same order as `site-config.ts`.
 - `site-config.ts` has the name, description, license and language. Set `retired: true` when a
   project won't get more updates. Its page stays up and says so.
 - `specimens.ts` has the field notes, repo and docs links, and the "Runs on" line. The
-  Releases button comes from the repo link. When a project changes what it needs to run,
-  update its line here too.
+  Releases button and the Help link come from the repo link. Without one, Help is our email
+  address. When a project changes what it needs to run, update its line here too.
 - `screenshots.ts` has the screenshot's height and alt text. The images go in
   `frontend/public/shots/` as `<slug>-800.webp` and `<slug>-1600.webp`. Only use ones the
   project already publishes, with demo data in them.
+
+The pixel art is in `frontend/components/catalogue/sprites.ts`. The share images in
+`frontend/public/og/` are drawn from the same data but committed as PNGs, so run `npm run og`
+after changing anything they show, like a name, tagline, sprite or status.
 
 Analytics uses the shared CodesWhat Public Websites PostHog project through
 `e.codeswhat.com`, with the existing cookieless sanitizer. Local

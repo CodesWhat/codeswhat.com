@@ -15,6 +15,6 @@ This folder contains development documentation for the CodesWhat frontend.
 Run npm commands from `frontend/`.
 
 ```bash
-npm run check:all  # Run all linting and formatting checks
+npm run check:all  # Lint, formatting and type checks
 npm run dev        # Start development server
 ```

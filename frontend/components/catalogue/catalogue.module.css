@@ -142,6 +142,13 @@
   color: #111827 !important;
 }
 
+/* It can't do anything without JavaScript. */
+@media (scripting: none) {
+  .themeBtn {
+    display: none;
+  }
+}
+
 /* shared type */
 .main {
   max-width: 1280px;
@@ -155,6 +162,12 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
+}
+/* High contrast paints a solid backing behind text, and a big heading's covers the line above. */
+@media (forced-colors: active) {
+  .eyebrow {
+    position: relative;
+  }
 }
 .display {
   margin: 0;

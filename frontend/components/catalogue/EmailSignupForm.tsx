@@ -341,6 +341,9 @@ export function EmailSignupForm() {
               : "Notify me"}
         </button>
       </div>
+      <noscript>
+        <p className={styles.signupMsg}>Signing up needs JavaScript, and it's turned off here.</p>
+      </noscript>
       {/* Turnstile renders here; interaction-only keeps it empty unless a challenge is needed */}
       <div ref={container} className={styles.signupChallenge} />
       <p
