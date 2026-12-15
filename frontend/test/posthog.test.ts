@@ -982,6 +982,11 @@ test("sanitizeEvent rejects non-object input and null properties", () => {
   }
   assert.equal(sanitizeEvent({ event: "$pageview", properties: null }), null);
   assert.equal(sanitizeEvent({ event: "$pageview" }), null);
+  // Only plain objects: a function carrying the same fields is still rejected.
+  const fn = Object.assign(() => {}, { event: "$pageview", properties: ENVELOPE });
+  assert.equal(sanitizeEvent(fn), null);
+  const fnProperties = Object.assign(() => {}, ENVELOPE);
+  assert.equal(sanitizeEvent({ event: "$pageview", properties: fnProperties }), null);
 });
 
 test("the path comes from path, then $pathname, then the URL in $current_url", () => {
@@ -997,6 +1002,8 @@ test("the path comes from path, then $pathname, then the URL in $current_url", (
   assert.equal(pathOf({ $current_url: "https://codeswhat.com/projects/not-a-slug" }), "/_other");
   assert.equal(pathOf({ $current_url: "not a url" }), "/_other");
   assert.equal(pathOf({ $current_url: 42 }), "/_other");
+  // A non-string isn't stringified into a URL, even one that would parse.
+  assert.equal(pathOf({ $current_url: ["https://codeswhat.com/support"] }), "/_other");
   assert.equal(pathOf({}), "/_other");
 });
 
