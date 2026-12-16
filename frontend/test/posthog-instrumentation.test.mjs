@@ -269,6 +269,32 @@ test("an SDK that fails to start is swallowed and nothing is held", async () => 
   assert.deepEqual(captures, []);
 });
 
+test("a failed or opted-out start drops the held events instead of keeping them", async () => {
+  for (const fail of ["init throws", "opted out"]) {
+    const navigator = {};
+    const { mod, finishLoading } = await load({
+      href: "https://codeswhat.com/",
+      navigator,
+      sdk: false,
+    });
+    // The same queue copy this load's instrumentation-client imported.
+    const analytics = await import(`../lib/analytics.ts?case=${loads}`);
+    if (fail === "init throws") {
+      globalThis.__posthogMock.init = () => {
+        throw new Error("blocked");
+      };
+    } else {
+      navigator.globalPrivacyControl = true;
+    }
+    await finishLoading();
+    mod.onRouterTransitionStart("/support", "push");
+    // Had the queue stayed open, connecting a client now would flush the held "/" pageview.
+    const flushed = [];
+    analytics.connect({ capture: (event) => flushed.push(event) });
+    assert.deepEqual(flushed, [], fail);
+  }
+});
+
 test("the SDK starts with exactly the reviewed privacy settings", async () => {
   const { options } = await load({ href: "https://codeswhat.com/" });
   const { before_send, __extensionClasses, ...settings } = options;
