@@ -74,11 +74,13 @@ test("Mylar balloons keep their opaque physical foil material", () => {
     "utf8",
   );
 
-  assert.match(mylarSource, /meshPhysicalMaterial/);
-  assert.match(mylarSource, /iridescence/);
+  // Front and mirrored back sheets each carry the full material, so count both.
+  const count = (pattern) => mylarSource.match(pattern)?.length ?? 0;
+  assert.equal(count(/<meshPhysicalMaterial\b/g), 2);
+  assert.equal(count(/\biridescence=\{/g), 2);
+  assert.equal(count(/\balphaTest=\{0\.08\}/g), 2);
+  assert.equal(count(/\bdepthWrite\b/g), 2);
   assert.match(mylarSource, /cols: 360/);
   assert.match(mylarSource, /scale=\{\[1, 1, -1\]\}/);
-  assert.match(mylarSource, /alphaTest=\{0\.08\}/);
-  assert.match(mylarSource, /depthWrite/);
   assert.doesNotMatch(mylarSource, /\s+transparent\b/);
 });
