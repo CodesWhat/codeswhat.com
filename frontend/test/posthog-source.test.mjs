@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { ALLOWED_CTA_IDS } from "../lib/posthog-privacy.ts";
+import * as support from "../lib/support.ts";
 
 const root = new URL("..", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
@@ -171,4 +174,37 @@ test("init, listeners and pageviews sit behind the DNT/GPC guard, and before_sen
   assert.match(beforeSend, /browserRequestsNoTracking\(window\.navigator, window\)/u);
   assert.match(beforeSend, /\? null/u);
   assert.match(instrumentation, /respect_dnt: true/u);
+});
+
+async function tsxFiles(dir) {
+  const found = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = new URL(entry.name + (entry.isDirectory() ? "/" : ""), dir);
+    if (entry.isDirectory()) found.push(...(await tsxFiles(path)));
+    else if (entry.name.endsWith(".tsx")) found.push(path);
+  }
+  return found;
+}
+
+test("every literal ctaId in the source is allowlisted", async () => {
+  const allowed = new Set(ALLOWED_CTA_IDS);
+  const literals = new Set();
+  for (const dir of ["app/", "components/"]) {
+    for (const file of await tsxFiles(new URL(dir, root))) {
+      const source = await readFile(fileURLToPath(file), "utf8");
+      for (const match of source.matchAll(/ctaId="([^"]+)"/gu)) literals.add(match[1]);
+    }
+  }
+
+  for (const id of ["contact_email", "github_org", "sponsors_github", "support_systema"]) {
+    assert.ok(literals.has(id), `${id} should be found in the source`);
+  }
+  for (const id of literals) assert.ok(allowed.has(id), `${id} should be in ALLOWED_CTA_IDS`);
+
+  if (Array.isArray(support.TIERS) && typeof support.supportCtaId === "function") {
+    for (const tier of support.TIERS) {
+      const id = support.supportCtaId(tier);
+      assert.ok(allowed.has(id), `${id} should be in ALLOWED_CTA_IDS`);
+    }
+  }
 });

@@ -67,3 +67,20 @@ test("three stays installed only for the dev-only studio capture tools", () => {
     assert.ok(readFileSync(join(root, file), "utf8").includes("components/studio/"), file);
   }
 });
+
+test("Mylar balloons keep their opaque physical foil material", () => {
+  const mylarSource = readFileSync(
+    join(root, "components/studio/balloons/MylarBalloon.tsx"),
+    "utf8",
+  );
+
+  // Front and mirrored back sheets each carry the full material, so count both.
+  const count = (pattern) => mylarSource.match(pattern)?.length ?? 0;
+  assert.equal(count(/<meshPhysicalMaterial\b/g), 2);
+  assert.equal(count(/\biridescence=\{/g), 2);
+  assert.equal(count(/\balphaTest=\{0\.08\}/g), 2);
+  assert.equal(count(/\bdepthWrite\b/g), 2);
+  assert.match(mylarSource, /cols: 360/);
+  assert.match(mylarSource, /scale=\{\[1, 1, -1\]\}/);
+  assert.doesNotMatch(mylarSource, /\s+transparent\b/);
+});
