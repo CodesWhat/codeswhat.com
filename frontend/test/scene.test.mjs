@@ -67,3 +67,18 @@ test("three stays installed only for the dev-only studio capture tools", () => {
     assert.ok(readFileSync(join(root, file), "utf8").includes("components/studio/"), file);
   }
 });
+
+test("Mylar balloons keep their opaque physical foil material", () => {
+  const mylarSource = readFileSync(
+    join(root, "components/studio/balloons/MylarBalloon.tsx"),
+    "utf8",
+  );
+
+  assert.match(mylarSource, /meshPhysicalMaterial/);
+  assert.match(mylarSource, /iridescence/);
+  assert.match(mylarSource, /cols: 360/);
+  assert.match(mylarSource, /scale=\{\[1, 1, -1\]\}/);
+  assert.match(mylarSource, /alphaTest=\{0\.08\}/);
+  assert.match(mylarSource, /depthWrite/);
+  assert.doesNotMatch(mylarSource, /\s+transparent\b/);
+});
