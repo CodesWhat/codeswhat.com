@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 import fc from "fast-check";
-import { ALLOWED_ROUTES, sanitizeEvent, UTM_MEDIUMS, UTM_SOURCES } from "../lib/posthog-privacy.ts";
+import {
+  ALLOWED_ROUTES,
+  sanitizeEvent,
+  UTM_CAMPAIGNS,
+  UTM_MEDIUMS,
+  UTM_SOURCES,
+} from "../lib/posthog-privacy.ts";
 import { runs } from "./fuzz-runs.mjs";
 
 // Runs the real instrumentation-client.ts and real privacy helpers. Only the
@@ -382,7 +388,15 @@ test("whatever is in the landing address, only known campaign labels can be sent
   const label = fc.constantFrom(...LABELS, "utm_term", "UTM_SOURCE", "gclid", "email", "__proto__");
   const value = fc.oneof(
     text,
-    fc.constantFrom(...UTM_SOURCES, ...UTM_MEDIUMS, "launch-2026", "a@b.c", ""),
+    fc.constantFrom(
+      ...UTM_SOURCES,
+      ...UTM_MEDIUMS,
+      ...UTM_CAMPAIGNS,
+      "LAUNCH",
+      "customer-12345678",
+      "a@b.c",
+      "",
+    ),
   );
   await fc.assert(
     fc.asyncProperty(fc.array(fc.tuple(label, value), { maxLength: 8 }), async (pairs) => {
@@ -415,7 +429,7 @@ test("whatever is in the landing address, only known campaign labels can be sent
       const { utm_source, utm_medium, utm_campaign } = sent.properties;
       assert.ok(utm_source === undefined || UTM_SOURCES.includes(utm_source));
       assert.ok(utm_medium === undefined || UTM_MEDIUMS.includes(utm_medium));
-      assert.ok(utm_campaign === undefined || /^[a-z0-9-]{1,40}$/.test(utm_campaign));
+      assert.ok(utm_campaign === undefined || UTM_CAMPAIGNS.includes(utm_campaign));
     }),
     // Each run imports fresh copies of instrumentation-client and lib/analytics, and Node never
     // frees them (about 57 KB a run together).
