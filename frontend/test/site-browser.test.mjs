@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { chromium, firefox, webkit } from "playwright-core";
+import { SPRITES } from "../components/catalogue/sprites.ts";
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
 import { SCREENSHOTS } from "../lib/screenshots.ts";
 import { SPECIMEN_EXAMPLES } from "../lib/specimen-examples.ts";
@@ -308,6 +309,31 @@ test("homepage renders the specimen plates and the theme toggle flips and persis
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(await theme(), flipped, "the saved theme survives a reload");
   assert.deepEqual(errors, []);
+});
+
+test("the homepage uses the exported pixel grid for each project and the coin", async (t) => {
+  const page = await localPage(t);
+  await page.goto(baseUrl);
+  for (const slug of ["coin", ...PROJECT_SLUGS]) {
+    const images = page.locator(`img[src="/sprites/${slug}.png"]`);
+    assert.equal(await images.count(), slug === "coin" ? 1 : 2, slug);
+    const { rows, palette } = SPRITES[slug];
+    const actual = await images.first().evaluate(async (img) => {
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const context = canvas.getContext("2d");
+      context.drawImage(img, 0, 0);
+      return Array.from(context.getImageData(0, 0, canvas.width, canvas.height).data);
+    });
+    const expected = rows.flatMap((row) =>
+      [...row].flatMap((key) =>
+        key === "." ? [0, 0, 0, 0] : [...Buffer.from(palette[key].slice(1), "hex"), 255],
+      ),
+    );
+    assert.deepEqual(actual, expected, slug);
+  }
 });
 
 test("the theme toggle goes both ways, even when the browser won't save it", {
@@ -1328,6 +1354,7 @@ async function unmountSignupForm(page) {
     }
     throw new Error("no state hook above the signup form");
   }, UNMOUNT_MARKER);
+  await page.locator("footer input[name='email']").waitFor({ state: "detached" });
 }
 
 const ignoreUnmountMarker = (errors) =>
@@ -1349,6 +1376,7 @@ test("leaving the page removes the rendered Turnstile widget", {
   });
   await unmountSignupForm(page);
   assert.equal(await page.evaluate(() => window.__stillHere), true, "no full reload");
+  await page.waitForFunction(() => window.__turnstile.removed.length > 0);
   assert.deepEqual(await page.evaluate(() => window.__turnstile.removed), ["widget-1"]);
   assert.deepEqual(ignoreUnmountMarker(errors), []);
 });
@@ -1369,10 +1397,16 @@ test("leaving the page while the Turnstile script loads renders nothing", {
   });
   await unmountSignupForm(page);
   assert.equal(await page.evaluate(() => window.__stillHere), true, "no full reload");
+  await page.evaluate(() => {
+    window.__scriptLoaded = new Promise((resolve) => {
+      document
+        .querySelector("script[src*='challenges.cloudflare.com']")
+        .addEventListener("load", () => resolve(), { once: true });
+    });
+  });
   release();
-  await page.waitForFunction(() => window.turnstile !== undefined);
-  // Give the unmounted form's load handler a turn to run before checking it did nothing.
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  await page.evaluate(() => window.__scriptLoaded);
+  assert.equal(await page.evaluate(() => typeof window.turnstile), "object");
   assert.equal(requests.length, 1);
   assert.deepEqual(await page.evaluate(() => window.__turnstile.options.length), 0);
   assert.deepEqual(ignoreUnmountMarker(errors), []);

@@ -662,7 +662,7 @@
   text-decoration: underline;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .figureLink:hover svg {
+  .figureLink:hover img {
     transform: translateY(-4px);
   }
 }
@@ -685,7 +685,7 @@
 .figureLink:nth-last-child(2):nth-child(4n + 1) {
   grid-column: 2;
 }
-.figureGrid svg {
+.figureGrid img {
   max-width: 100%;
   height: auto;
 }

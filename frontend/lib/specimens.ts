@@ -108,10 +108,10 @@ const FIELD: Record<string, Field> = {
     diet: "Idle time, served as procedural patterns",
     temperament: "Dreams in monospace.",
     marks:
-      "A silver CRT with a green ghost on it, split into red and blue. Do not adjust your set.",
+      "A silver CRT with glowing green hills fading into orange and blue. Do not adjust your set.",
     handling: "An ASCII art screen saver for macOS, rendered in Metal. Leave the room.",
     runsOn: "Apple silicon Macs, macOS 26 or later",
-    alt: "Pixel art of a silver CRT monitor whose green screen shows a ghostly figure split into orange and blue",
+    alt: "Pixel art of a silver CRT monitor with a glowing green, orange and blue wireframe landscape",
     repo: `${GITHUB_URL}/idlescreen`,
   },
   careerrat: {

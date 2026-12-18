@@ -91,9 +91,10 @@ A project page is put together from a few files in `frontend/lib/`:
 
 The homepage uses the Drydock and Mouthtype screenshots to show how Scott built two of his own tools.
 
-The pixel art is in `frontend/components/catalogue/sprites.ts`. The share images,
-`frontend/public/og.png` and `frontend/public/og/`, are drawn from the same data but committed as PNGs, so run `npm run og`
-after changing anything they show, like a name, tagline, sprite or status.
+Edit the pixel grids in `frontend/components/catalogue/sprites.ts`. Run `npm run og`
+from `frontend/` after changing a sprite, project name, tagline or status. Commit the
+updated sprites in `public/sprites/` and share cards in `public/og.png` and `public/og/`.
+The homepage and project pages reuse the same transparent PNGs at different sizes.
 
 Analytics uses the shared CodesWhat Public Websites PostHog project through
 `e.codeswhat.com`, with the existing cookieless sanitizer. Local
