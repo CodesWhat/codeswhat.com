@@ -10,6 +10,7 @@ export type Specimen = {
   language: string;
   tagline: string;
   about: string;
+  summary: string;
   habitat: string;
   diet: string;
   temperament: string;
@@ -26,11 +27,12 @@ export type Specimen = {
 
 type Field = Pick<
   Specimen,
-  "latin" | "habitat" | "diet" | "temperament" | "marks" | "handling" | "alt"
+  "latin" | "summary" | "habitat" | "diet" | "temperament" | "marks" | "handling" | "alt"
 > & { runsOn?: string; docs?: string; repo?: string };
 
 const FIELD: Record<string, Field> = {
   drydock: {
+    summary: "See which containers need updates and get alerts when images change.",
     latin: "Balaena siccata",
     habitat: "Home servers, homelab racks, one cupboard",
     diet: "Image tags, registry digests, changelogs",
@@ -44,6 +46,7 @@ const FIELD: Record<string, Field> = {
     repo: `${GITHUB_URL}/drydock`,
   },
   sockguard: {
+    summary: "Choose which requests can reach your Docker socket.",
     latin: "Canis custos",
     habitat: "In front of /var/run/docker.sock, wherever that is",
     diet: "Docker API requests. Refuses most of them.",
@@ -58,6 +61,7 @@ const FIELD: Record<string, Field> = {
     repo: `${GITHUB_URL}/sockguard`,
   },
   portwing: {
+    summary: "Manage remote containers without exposing the Docker daemon.",
     latin: "Columba portalis",
     habitat: "The far side of a firewall",
     diet: "Container commands, relayed one at a time",
@@ -71,6 +75,7 @@ const FIELD: Record<string, Field> = {
     repo: `${GITHUB_URL}/portwing`,
   },
   "portkey-admin-mcp": {
+    summary: "Manage Portkey keys, configs and guardrails from your MCP client.",
     latin: "Clavis administra",
     habitat: "Inside whichever MCP client asks nicely",
     diet: "Configs, keys, guardrails, analytics",
@@ -84,6 +89,7 @@ const FIELD: Record<string, Field> = {
     repo: `${GITHUB_URL}/portkey-admin-mcp`,
   },
   mouthtype: {
+    summary: "Hold a key to dictate on your Mac. Audio stays on your machine.",
     latin: "Os scribens",
     habitat: "The menu bar of a Mac",
     diet: "Audio, only while a key is held down",
@@ -96,6 +102,7 @@ const FIELD: Record<string, Field> = {
     repo: `${GITHUB_URL}/mouthtype`,
   },
   idlescreen: {
+    summary: "Turn your Mac screen into moving ASCII art.",
     latin: "Cathodus somnians",
     habitat: "Any Mac left alone long enough",
     diet: "Idle time, served as procedural patterns",
@@ -108,6 +115,7 @@ const FIELD: Record<string, Field> = {
     repo: `${GITHUB_URL}/idlescreen`,
   },
   careerrat: {
+    summary: "Track applications and prepare for interviews with your AI CLI.",
     latin: "Rattus laborans",
     habitat: "A terminal window and your own AI CLI",
     diet: "Job listings, resumes, interview notes",
@@ -121,6 +129,7 @@ const FIELD: Record<string, Field> = {
     repo: `${GITHUB_URL}/careerrat`,
   },
   "systema-machinae": {
+    summary: "See which bots visit a website in a live field guide.",
     latin: "Machina recensens",
     habitat: "systemamachinae.com, on a small rented VPS",
     diet: "User-agent strings. Names every bot it meets.",
@@ -130,6 +139,7 @@ const FIELD: Record<string, Field> = {
     alt: "Pixel art of a small beige server tower with two eyes, three rack units and smoke rising from one corner",
   },
   dilated: {
+    summary: "Keep your Mac awake for a download, a presentation or a timer.",
     latin: "Oculus apertus",
     habitat: "The menu bar of a Mac that isn't allowed to sleep",
     diet: "Timers, triggers and the odd request from an agent",
@@ -143,6 +153,7 @@ const FIELD: Record<string, Field> = {
     repo: `${GITHUB_URL}/dilated`,
   },
   "conga-crawler": {
+    summary: "Recruit a line of heroes and fight through dungeons on your iPhone.",
     latin: "Caterva serpentina",
     habitat: "Dungeons, on an iPhone held upright",
     diet: "New recruits, treasure and crowded corridors",
@@ -190,15 +201,15 @@ export function helpFor(s: Pick<Specimen, "repo" | "retired">) {
 
 export const SERVICES = [
   {
-    title: "Zero to one, fast",
-    body: "Idea to a shipped product in weeks, not quarters. Prototypes and MVPs that actually hold up.",
+    title: "Build a first version",
+    body: "Bring an idea and the first person who needs it. We’ll pick one useful workflow and ship it end to end.",
   },
   {
-    title: "Get good with AI tools",
-    body: "Learn to use AI coding agents for real work. The workflows that stick, not the demos.",
+    title: "Work with coding agents",
+    body: "We’ll take a real task from your backlog and work through planning, testing and reviewing the changes together.",
   },
   {
-    title: "Automate the busywork",
-    body: "Internal tools and automation for the repetitive stuff, built to fit how you already work.",
+    title: "Automate a routine",
+    body: "Show me the task you keep repeating. I’ll build a script or internal tool that fits the way your team works.",
   },
 ];

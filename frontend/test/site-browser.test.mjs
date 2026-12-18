@@ -269,11 +269,24 @@ test("homepage renders the specimen plates and the theme toggle flips and persis
   assert.equal(
     await page
       .locator("main")
-      .getByRole("heading", { name: /CodesWhat\? Anything for you/ })
+      .getByRole("heading", { name: /Have a project in mind/ })
       .count(),
     1,
   );
 
+  assert.equal(await page.locator("#specimens article h3 + p").count(), 10);
+  assert.match(await page.locator("#plate-drydock + p").textContent(), /containers need updates/);
+  for (const slug of ["drydock", "mouthtype"]) {
+    const example = page.locator(`#services a[href="/projects/${slug}"] img`);
+    await example.scrollIntoViewIfNeeded();
+    await page.waitForFunction(
+      (img) => img.complete && img.naturalWidth > 0,
+      await example.elementHandle(),
+      { timeout: 5_000 },
+    );
+    await example.evaluate((img) => img.decode());
+    assert.equal(await example.getAttribute("alt"), SCREENSHOTS[slug].alt);
+  }
   const theme = () => page.locator("html").getAttribute("data-theme");
   const initial = await theme();
   assert.ok(initial === "light" || initial === "dark");
@@ -363,6 +376,18 @@ test("catalogue link targets and mono labels remain readable on desktop and mobi
       const github = page
         .locator("footer")
         .getByRole("link", { name: "GitHub (opens in a new tab)", exact: true });
+      if (path === "/") {
+        const labels = page.locator('figure a[href^="#plate-"] span');
+        assert.equal(await labels.count(), 10);
+        assert.ok(
+          await labels.evaluateAll((nodes) =>
+            nodes.every(
+              (node) =>
+                getComputedStyle(node).opacity === "1" && node.getBoundingClientRect().width > 0,
+            ),
+          ),
+        );
+      }
       const targets = [github];
       if (path === "/support") targets.push(page.getByRole("link", { name: "tier", exact: true }));
       for (const target of targets) {
@@ -944,7 +969,7 @@ test("high contrast doesn't cover the line above the homepage heading", {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto(baseUrl, { waitUntil: "networkidle" });
-  const line = page.getByText("Tools, apps, games, and a developer for hire");
+  const line = page.getByText("Scott Benson · Independent developer");
   const shown = await line.screenshot();
   await page.locator("h1").evaluate((h1) => {
     h1.style.visibility = "hidden";
@@ -1871,9 +1896,12 @@ test("PostHog sends a sanitized pageview with no query string or raw URL", {
   timeout: 30_000,
 }, async (t) => {
   const { page, requests, events, sdkFiles } = await posthogPage(t);
-  await page.goto(`${baseUrl}/?utm_source=github&secret=abc123&gclid=zz`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(
+    `${baseUrl}/?utm_source=github&utm_campaign=customer-12345678&secret=abc123&gclid=zz`,
+    {
+      waitUntil: "networkidle",
+    },
+  );
   await waitUntil(() => pageviewPaths(events).length > 0, "the $pageview");
 
   const pageview = events.find((event) => event.event === "$pageview");
@@ -1881,10 +1909,17 @@ test("PostHog sends a sanitized pageview with no query string or raw URL", {
   assert.equal(pageview.properties.$pathname, "/");
   assert.equal(pageview.properties.$current_url, "https://codeswhat.com/");
   assert.equal(pageview.properties.utm_source, "github");
+  assert.equal(pageview.properties.site, "codeswhat");
+  assert.equal(pageview.properties.surface, "marketing");
+  assert.equal(pageview.properties.schema_version, 1);
+  assert.equal("utm_campaign" in pageview.properties, false);
   for (const key of Object.keys(pageview.properties)) {
     assert.ok(POSTHOG_EVENT_KEYS.has(key), `unexpected $pageview property ${key}`);
   }
-  assert.doesNotMatch(JSON.stringify(events), /secret=|abc123|gclid|127\.0\.0\.1:\d+\//);
+  assert.doesNotMatch(
+    JSON.stringify(events),
+    /secret=|abc123|customer-12345678|gclid|127\.0\.0\.1:\d+\//,
+  );
   const html = await (await fetch(baseUrl)).text();
   assert.ok(sdkFiles.length > 0, "the SDK was downloaded");
   for (const file of sdkFiles) assert.ok(!html.includes(file), `${file} loads after the page`);
@@ -1912,7 +1947,9 @@ test("a visitor who moves on before PostHog loads keeps their campaign and the r
     }
     await route.fulfill({ response });
   });
-  await page.goto(`${baseUrl}/?utm_source=github&secret=abc123`, { waitUntil: "load" });
+  await page.goto(`${baseUrl}/?utm_source=github&utm_campaign=LAUNCH&secret=abc123`, {
+    waitUntil: "load",
+  });
   await waitUntil(() => heldFiles > 0, "the SDK to be requested");
   await page.evaluate(() => {
     const github = document.querySelector('header a[href^="https://github.com/"]');
@@ -1934,6 +1971,11 @@ test("a visitor who moves on before PostHog loads keeps their campaign and the r
     seen().sort(),
     ["$pageview / github", `$pageview ${href} github`, "cta activated / github"].sort(),
   );
+  for (const item of events.filter(
+    ({ event }) => event === "$pageview" || event === "cta activated",
+  )) {
+    assert.equal(item.properties.utm_campaign, "launch");
+  }
   assert.doesNotMatch(JSON.stringify(events), /secret=|abc123/);
 });
 

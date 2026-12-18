@@ -831,6 +831,10 @@ test("UTM labels pass only through the bounded vocabulary", () => {
   for (const bad of [
     "me@example.com",
     "Has Space",
+    "spring-sale",
+    "customer-12345678",
+    "550e8400-e29b-41d4-a716-446655440000",
+    "a".repeat(40),
     "a".repeat(41),
     "under_score",
     "",
@@ -839,7 +843,8 @@ test("UTM labels pass only through the bounded vocabulary", () => {
   ]) {
     assert.equal("utm_campaign" in forward({ utm_campaign: bad }), false, String(bad));
   }
-  assert.equal(forward({ utm_campaign: "a".repeat(40) }).utm_campaign, "a".repeat(40));
+  assert.equal(forward({ utm_campaign: "launch" }).utm_campaign, "launch");
+  assert.equal(forward({ utm_campaign: "LAUNCH-2026" }).utm_campaign, "launch-2026");
 
   const props = forward({
     utm_content: "x",

@@ -27,8 +27,8 @@ export function Footer() {
         CodesWhat<em>?</em>
       </p>
       <p className={styles.fine}>
-        Open-source tools and independent apps. This site counts visits with cookieless, anonymous
-        stats and nothing more. The signup form loads Cloudflare Turnstile to keep bots out.
+        I use cookieless analytics to count visits, selected link clicks and signup outcomes, and to
+        measure page speed and errors. The signup form uses Cloudflare Turnstile to filter spam.
       </p>
     </footer>
   );

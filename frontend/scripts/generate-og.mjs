@@ -92,7 +92,7 @@ const cards = [
     out: path.join(publicDir, "og.png"),
     html: page(`${brand}
       <div class="label">Catalogue of small tools</div>
-      <h1>One developer. A lot of agents. <em>Small, sharp</em> tools.</h1>
+      <h1><em>Small, sharp</em> tools for developers, home servers and Macs.</h1>
       <div class="dots"></div>
       <div class="paper coll">${HOME_SLUGS.map((s) => `<div class="cell">${sprite(s, 2)}</div>`).join("")}<span class="fig">Fig. 1 · The collection</span></div>
       ${footer("Developer tools, apps and games")}`),
