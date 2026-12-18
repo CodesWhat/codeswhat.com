@@ -165,12 +165,18 @@ async function localPage(t) {
 // issue, "reject" hands back a value siteverify refuses, "error" fires the
 // error callback, "error-then-pass" errors the first answer (after render returns)
 // and passes every later one, "manual" answers only when the test calls
-// window.__turnstile.answer("pass" | "error"). Each render and reset is recorded for the assertions.
+// window.__turnstile.answer("pass" | "error"), "hold" serves the "pass" script only once the
+// returned release() is called. Each render, reset and remove is recorded for the assertions.
 async function turnstilePage(t, mode, page) {
   page ??= await localPage(t);
   const requests = [];
-  await page.context().route(`${TURNSTILE_SCRIPT_URL}**`, (route) => {
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.context().route(`${TURNSTILE_SCRIPT_URL}**`, async (route) => {
     requests.push(route.request().url());
+    if (mode === "hold") await held;
     if (mode === "blocked") return route.abort();
     if (mode === "empty-then-pass" && requests.length === 1) {
       return route.fulfill({
@@ -183,9 +189,10 @@ async function turnstilePage(t, mode, page) {
       contentType: "text/javascript",
       headers: { "cache-control": "no-store" },
       body: `(() => {
-        const mode = ${JSON.stringify(mode === "empty-then-pass" ? "pass" : mode)};
+        const mode = ${JSON.stringify(mode === "empty-then-pass" || mode === "hold" ? "pass" : mode)};
         const options = [];
         let resets = 0;
+        const removed = [];
         let answers = 0;
         const answer = (o) => {
           if (mode === "error") return o["error-callback"]();
@@ -205,6 +212,7 @@ async function turnstilePage(t, mode, page) {
         window.__turnstile = {
           options,
           resets: () => resets,
+          removed,
           // "manual" mode: the test decides when the latest widget answers.
           answer(kind) {
             const o = options[options.length - 1];
@@ -220,12 +228,12 @@ async function turnstilePage(t, mode, page) {
             return "widget-" + options.length;
           },
           reset() { resets += 1; answer(options[options.length - 1]); },
-          remove() {},
+          remove(id) { removed.push(id); },
         };
       })();`,
     });
   });
-  return { page, requests };
+  return { page, requests, release };
 }
 
 // The signup's email field, once React is listening to it.
@@ -1011,6 +1019,39 @@ test("the signup loads Turnstile only once the form is touched, then submits its
   assert.deepEqual(violations, []);
 });
 
+test("signup uses the last typed values when the form omits both fields", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "pass");
+  const bodies = [];
+  await page.route("**/api/subscribe", (route) => {
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, body: "{}" });
+  });
+  for (const trapped of [false, true]) {
+    await page.goto(baseUrl, { waitUntil: "networkidle" });
+    const field = await signupField(page);
+    await field.fill("reader@example.com");
+    if (trapped)
+      await page.locator("input[name='website']").fill("https://spam.example", { force: true });
+    await page.locator("footer form").evaluate((form) => {
+      form.addEventListener(
+        "formdata",
+        ({ formData }) => {
+          formData.delete("email");
+          formData.delete("website");
+        },
+        { once: true },
+      );
+    });
+    await page.getByRole("button", { name: "Notify me" }).click();
+    await page.getByRole("button", { name: "Subscribed" }).waitFor({ timeout: 5000 });
+    assert.deepEqual(bodies, [
+      { email: "reader@example.com", turnstileResponse: TURNSTILE_DUMMY_RESPONSE },
+    ]);
+  }
+});
+
 test("a filled honeypot shows success and never calls the API", {
   timeout: 20_000,
 }, async (t) => {
@@ -1262,6 +1303,79 @@ test("a stalled Turnstile script times out instead of leaving the form disabled"
   assert.equal(await page.getByRole("button", { name: "Notify me" }).isEnabled(), true);
   assert.equal(await page.locator("script[src*='challenges.cloudflare.com']").count(), 0);
   assert.equal(requests.length, 1);
+});
+
+const UNMOUNT_MARKER = "test: unmount the signup form";
+
+// The footer form lives in the (site) shell, which no client-side route change unmounts: the
+// only other shell is the 404 page, and the router reloads the document to get there. So make
+// the form's own state update throw during render. The error boundary replaces the tree, which
+// unmounts the form the way a route change would. The page reports that error; tests drop it
+// with ignoreUnmountMarker.
+async function unmountSignupForm(page) {
+  await page.evaluate((message) => {
+    const field = document.querySelector("footer input[name='email']");
+    const key = Object.keys(field).find((name) => name.startsWith("__reactFiber$"));
+    for (let fiber = field[key]; fiber; fiber = fiber.return) {
+      for (let hook = fiber.memoizedState; hook && typeof hook === "object"; hook = hook.next) {
+        const dispatch = hook.queue?.dispatch;
+        if (typeof dispatch !== "function") continue;
+        dispatch(() => {
+          throw new Error(message);
+        });
+        return;
+      }
+    }
+    throw new Error("no state hook above the signup form");
+  }, UNMOUNT_MARKER);
+}
+
+const ignoreUnmountMarker = (errors) =>
+  errors.filter((message) => !message.includes(UNMOUNT_MARKER));
+
+test("leaving the page removes the rendered Turnstile widget", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "withhold");
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  await (await signupField(page)).focus();
+  await page.waitForFunction(() => window.__turnstile?.options.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.__turnstile.removed), []);
+  // Unmounting the form must not reload the page.
+  await page.evaluate(() => {
+    window.__stillHere = true;
+  });
+  await unmountSignupForm(page);
+  assert.equal(await page.evaluate(() => window.__stillHere), true, "no full reload");
+  assert.deepEqual(await page.evaluate(() => window.__turnstile.removed), ["widget-1"]);
+  assert.deepEqual(ignoreUnmountMarker(errors), []);
+});
+
+test("leaving the page while the Turnstile script loads renders nothing", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page, requests, release } = await turnstilePage(t, "hold");
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  await (await signupField(page)).focus();
+  await page.waitForFunction(() =>
+    document.querySelector("script[src*='challenges.cloudflare.com']"),
+  );
+  await page.evaluate(() => {
+    window.__stillHere = true;
+  });
+  await unmountSignupForm(page);
+  assert.equal(await page.evaluate(() => window.__stillHere), true, "no full reload");
+  release();
+  await page.waitForFunction(() => window.turnstile !== undefined);
+  // Give the unmounted form's load handler a turn to run before checking it did nothing.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  assert.equal(requests.length, 1);
+  assert.deepEqual(await page.evaluate(() => window.__turnstile.options.length), 0);
+  assert.deepEqual(ignoreUnmountMarker(errors), []);
 });
 
 test("a challenge answered before the 120s wait ends still submits", {
