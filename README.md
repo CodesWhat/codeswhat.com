@@ -19,8 +19,10 @@ use an existing Google Chrome installation on macOS. Firefox and WebKit need
 the builds that match the locked Playwright version.
 
 Run `npm run build:test` before `npm run test:browser` and `npm run test:posthog:browser`.
-The browser suite checks production pages and newsletter signup, and runs axe on
-each page in light and dark mode. The PostHog test checks analytics requests.
+`test:browser` checks newsletter signup and analytics requests and runs axe on
+each page in light and dark mode. `test:posthog:browser` checks the production
+HTML and the content security policy for the PostHog proxy.
+
 `build:test` bakes in the support and
 Turnstile fixtures the page reads at build time. CI runs `npm run test:browser:coverage`
 (Chromium) and `npm run test:browser:others` (Firefox and WebKit); `test:browser:all` runs all
