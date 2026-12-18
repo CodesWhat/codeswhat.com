@@ -11,10 +11,19 @@ and start the development server with `npm run dev`. CI and Vercel install with
 
 Existing checks are `npm run lint`, `npm run type-check`, `npm run test:scene`,
 `npm run test:posthog`, `npm run test:support` and `npm run test:subscribe`.
-Run `npm run build:test`, then `npm run test:browser` to check the production page
-and invalid newsletter input. The browser check runs axe's accessibility rules on every page, in
-light and dark. It uses the existing Playwright
-dependency with installed Chromium or Chrome. `build:test` bakes in the support and
+Run `node --test test/workflow.test.mjs` to check the CI workflow.
+
+For a fresh checkout, install the browser builds with
+`npx playwright-core install chromium firefox webkit`. The Chromium tests can also
+use an existing Google Chrome installation on macOS. Firefox and WebKit need
+the builds that match the locked Playwright version.
+
+Run `npm run build:test` before `npm run test:browser` and `npm run test:posthog:browser`.
+`test:browser` checks newsletter signup and analytics requests and runs axe on
+each page in light and dark mode. `test:posthog:browser` checks the production
+HTML and the content security policy for the PostHog proxy.
+
+`build:test` bakes in the support and
 Turnstile fixtures the page reads at build time. CI runs `npm run test:browser:coverage`
 (Chromium) and `npm run test:browser:others` (Firefox and WebKit); `test:browser:all` runs all
 three locally. The coverage run also measures the five `.tsx` client components the c8 floor can't
