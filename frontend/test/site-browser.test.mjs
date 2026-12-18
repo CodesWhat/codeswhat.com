@@ -1896,9 +1896,12 @@ test("PostHog sends a sanitized pageview with no query string or raw URL", {
   timeout: 30_000,
 }, async (t) => {
   const { page, requests, events, sdkFiles } = await posthogPage(t);
-  await page.goto(`${baseUrl}/?utm_source=github&secret=abc123&gclid=zz`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(
+    `${baseUrl}/?utm_source=github&utm_campaign=customer-12345678&secret=abc123&gclid=zz`,
+    {
+      waitUntil: "networkidle",
+    },
+  );
   await waitUntil(() => pageviewPaths(events).length > 0, "the $pageview");
 
   const pageview = events.find((event) => event.event === "$pageview");
@@ -1906,10 +1909,17 @@ test("PostHog sends a sanitized pageview with no query string or raw URL", {
   assert.equal(pageview.properties.$pathname, "/");
   assert.equal(pageview.properties.$current_url, "https://codeswhat.com/");
   assert.equal(pageview.properties.utm_source, "github");
+  assert.equal(pageview.properties.site, "codeswhat");
+  assert.equal(pageview.properties.surface, "marketing");
+  assert.equal(pageview.properties.schema_version, 1);
+  assert.equal("utm_campaign" in pageview.properties, false);
   for (const key of Object.keys(pageview.properties)) {
     assert.ok(POSTHOG_EVENT_KEYS.has(key), `unexpected $pageview property ${key}`);
   }
-  assert.doesNotMatch(JSON.stringify(events), /secret=|abc123|gclid|127\.0\.0\.1:\d+\//);
+  assert.doesNotMatch(
+    JSON.stringify(events),
+    /secret=|abc123|customer-12345678|gclid|127\.0\.0\.1:\d+\//,
+  );
   const html = await (await fetch(baseUrl)).text();
   assert.ok(sdkFiles.length > 0, "the SDK was downloaded");
   for (const file of sdkFiles) assert.ok(!html.includes(file), `${file} loads after the page`);
@@ -1937,7 +1947,9 @@ test("a visitor who moves on before PostHog loads keeps their campaign and the r
     }
     await route.fulfill({ response });
   });
-  await page.goto(`${baseUrl}/?utm_source=github&secret=abc123`, { waitUntil: "load" });
+  await page.goto(`${baseUrl}/?utm_source=github&utm_campaign=LAUNCH&secret=abc123`, {
+    waitUntil: "load",
+  });
   await waitUntil(() => heldFiles > 0, "the SDK to be requested");
   await page.evaluate(() => {
     const github = document.querySelector('header a[href^="https://github.com/"]');
@@ -1959,6 +1971,11 @@ test("a visitor who moves on before PostHog loads keeps their campaign and the r
     seen().sort(),
     ["$pageview / github", `$pageview ${href} github`, "cta activated / github"].sort(),
   );
+  for (const item of events.filter(
+    ({ event }) => event === "$pageview" || event === "cta activated",
+  )) {
+    assert.equal(item.properties.utm_campaign, "launch");
+  }
   assert.doesNotMatch(JSON.stringify(events), /secret=|abc123/);
 });
 

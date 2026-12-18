@@ -30,4 +30,18 @@ decides what may be sent. Anything not on its list is dropped.
 - Visitors with Do Not Track or Global Privacy Control turned on send nothing, and PostHog
   isn't downloaded for them.
 
-Adding an event means adding it to that list, with tests.
+Campaign names go through the same fixed lists as source and medium. Only
+`launch` and `launch-2026` pass as `utm_campaign`, regardless of case. Add new
+campaigns to `UTM_CAMPAIGNS` with tests before using them in links.
+
+For production reports, filter to host `codeswhat.com`, site `codeswhat`,
+surface `marketing` and schema version 1. Use `path` for the homepage,
+`/support` and `/projects/<slug>`. Unknown paths become `/_other`. A
+`project_<slug>` click records a visit link activation on the homepage or a
+project page. It says nothing about delivery or installation.
+
+The local browser tests intercept analytics requests and use a fixture project.
+Exclude preview hosts and any labeled verification events from production counts.
+After a deployment, check that a fresh pageview reaches the shared project with
+matching `path` and `$pathname` and a canonical `$current_url` without a query
+or fragment.
