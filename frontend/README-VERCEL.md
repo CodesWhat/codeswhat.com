@@ -61,19 +61,19 @@ Add these in your Vercel dashboard under Settings → Environment Variables:
 
 ### Site and newsletter configuration
 
-The site metadata variables are optional overrides for the defaults in
-`lib/site-config.ts`. EmailOctopus credentials are required for newsletter
-delivery and stay server-side.
+The name and description variables set defaults in `app/layout.tsx`. The homepage
+sets its own metadata from `lib/site-config.ts`. EmailOctopus credentials are required
+for newsletter delivery and stay server-side.
 
-| Variable                         | Description                                            | Example                          |
-| -------------------------------- | ------------------------------------------------------ | -------------------------------- |
-| `NEXT_PUBLIC_SITE_NAME`          | Your site name                                         | `CodesWhat?`                     |
-| `NEXT_PUBLIC_SITE_DESCRIPTION`   | Site description for SEO                               | `Modern software consultancy...` |
-| `NEXT_PUBLIC_SITE_URL`           | Your production URL                                    | `https://codeswhat.com`          |
-| `EMAILOCTOPUS_API_KEY`           | EmailOctopus API key                                   | `abc123...`                      |
-| `EMAILOCTOPUS_LIST_ID`           | EmailOctopus list ID                                   | `123e4567-e89b...`               |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Turnstile widget site key (public, read at build time) | `0x4AAAA...`                     |
-| `TURNSTILE_SECRET_KEY`           | Turnstile widget secret key (server-side only)         | `0x4AAAA...`                     |
+| Variable                         | Description                                            | Example                        |
+| -------------------------------- | ------------------------------------------------------ | ------------------------------ |
+| `NEXT_PUBLIC_SITE_NAME`          | Your site name                                         | `CodesWhat?`                   |
+| `NEXT_PUBLIC_SITE_DESCRIPTION`   | Site description for SEO                               | `Developer tools and Mac apps` |
+| `NEXT_PUBLIC_SITE_URL`           | Your production URL                                    | `https://codeswhat.com`        |
+| `EMAILOCTOPUS_API_KEY`           | EmailOctopus API key                                   | `abc123...`                    |
+| `EMAILOCTOPUS_LIST_ID`           | EmailOctopus list ID                                   | `123e4567-e89b...`             |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Turnstile widget site key (public, read at build time) | `0x4AAAA...`                   |
+| `TURNSTILE_SECRET_KEY`           | Turnstile widget secret key (server-side only)         | `0x4AAAA...`                   |
 
 ### Turnstile
 
@@ -136,7 +136,7 @@ The `vercel.json` file includes:
 
 ## Features Configured
 
-- **Security Headers**: XSS protection, frame options, content type sniffing prevention
+- **Security headers** include a content security policy, HSTS, frame denial and content type sniffing prevention. The legacy `X-XSS-Protection` filter is off.
 - **API Caching**: Disabled for `/api/*` routes
 - **Function Duration**: 10 seconds max for email signup
 - **Sitemap**: Next's sitemap route supplies the public page list
