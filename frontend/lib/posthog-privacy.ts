@@ -37,8 +37,7 @@ export const CLIENT_ERROR_NAMES = [
   "Error",
   "other",
 ] as const;
-// Incoming UTM values are untrusted, so only this bounded vocabulary (plus a
-// strict slug shape for utm_campaign) is forwarded. Everything else is dropped.
+// Incoming UTM values are untrusted. Forward only known values.
 export const UTM_SOURCES = [
   "github",
   "x",
@@ -50,6 +49,7 @@ export const UTM_SOURCES = [
   "producthunt",
 ] as const;
 export const UTM_MEDIUMS = ["social", "email", "referral", "community"] as const;
+export const UTM_CAMPAIGNS = ["launch", "launch-2026"] as const;
 
 const OTHER_PATH = "/_other";
 const PROJECT_TOKEN_PATTERN = /^phc_[A-Za-z0-9_-]+$/u;
@@ -62,7 +62,7 @@ const allowedClientErrorKinds = new Set<string>(CLIENT_ERROR_KINDS);
 const allowedClientErrorNames = new Set<string>(CLIENT_ERROR_NAMES);
 const allowedUtmSources = new Set<string>(UTM_SOURCES);
 const allowedUtmMediums = new Set<string>(UTM_MEDIUMS);
-const UTM_CAMPAIGN_PATTERN = /^[a-z0-9-]{1,40}$/u;
+const allowedUtmCampaigns = new Set<string>(UTM_CAMPAIGNS);
 const allowedVitalKeys = new Set([
   "$web_vitals_CLS_value",
   "$web_vitals_FCP_value",
@@ -176,12 +176,6 @@ function sanitizeUtmValue(value: unknown, allowed: Set<string>): string | undefi
   return allowed.has(normalized) ? normalized : undefined;
 }
 
-function sanitizeUtmCampaign(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const normalized = value.toLowerCase();
-  return UTM_CAMPAIGN_PATTERN.test(normalized) ? normalized : undefined;
-}
-
 export function classifyClientErrorName(value: unknown): string {
   const name = value instanceof Error ? value.name : undefined;
   return typeof name === "string" && allowedClientErrorNames.has(name) ? name : "other";
@@ -251,7 +245,7 @@ function createCommonProperties(properties: Record<string, unknown>) {
   if (utmSource !== undefined) common.utm_source = utmSource;
   const utmMedium = sanitizeUtmValue(properties.utm_medium, allowedUtmMediums);
   if (utmMedium !== undefined) common.utm_medium = utmMedium;
-  const utmCampaign = sanitizeUtmCampaign(properties.utm_campaign);
+  const utmCampaign = sanitizeUtmValue(properties.utm_campaign, allowedUtmCampaigns);
   if (utmCampaign !== undefined) common.utm_campaign = utmCampaign;
   return common;
 }
