@@ -21,13 +21,10 @@ Links, `llms.txt` and `.well-known/security.txt`.
 
 ## Parked: coherent 3D brand-asset set
 
-- [ ] Decide whether three, react-three-fiber, drei and rapier stay. They're only
-      imported under `frontend/components/studio/`, which backs the dev-only
-      `/studio/*` capture routes (they 404 in production), but they're still in
-      `frontend/package.json` and the lockfile, so they show up in audits.
+Keep the dev-only capture rig for future brand work. The studio routes return
+404 in production. The catalogue and share cards use the same pixel grids.
 
-The Catalogue uses hand-drawn pixel sprites, so a 3D-minted icon set isn't on
-the critical path. `frontend/scripts/capture-assets.mjs` and the `/studio/*`
+`frontend/scripts/capture-assets.mjs` and the `/studio/*`
 routes still work. What exists today: `exports/coin/` (light and dark spin WebP)
 and `exports/portkey/` (avatar PNG and spin WebP), plus static balloon PNGs in
 `frontend/public/logos/`.

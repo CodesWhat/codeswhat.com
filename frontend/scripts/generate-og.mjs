@@ -5,6 +5,7 @@ import { mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { spritePaths } from "../components/catalogue/sprite-paths.ts";
 import { SPRITES } from "../components/catalogue/sprites.ts";
 import { SPECIMENS } from "../lib/specimens.ts";
 
@@ -21,26 +22,14 @@ const [serif, italic, sans, mono] = await Promise.all([
   font("jetbrains-mono-latin-wght-normal.woff2"),
 ]);
 
-/** Row-string sprite to whole-pixel inline SVG, one path per colour (same scheme as Sprite.tsx). */
+/** Row-string sprite to whole-pixel inline SVG, one path per colour. */
 function sprite(slug, px) {
   const art = SPRITES[slug];
   if (!art) throw new Error(`no sprite for ${slug}`);
   const colors = { k: "#111827", ...art.palette };
   const w = Math.max(...art.rows.map((r) => r.length));
   const h = art.rows.length;
-  const paths = new Map();
-  art.rows.forEach((row, y) => {
-    let x = 0;
-    while (x < row.length) {
-      const ch = row[x];
-      let end = x + 1;
-      while (end < row.length && row[end] === ch) end++;
-      if (ch !== "." && colors[ch]) {
-        paths.set(ch, `${paths.get(ch) ?? ""}M${x} ${y}h${end - x}v1h-${end - x}z`);
-      }
-      x = end;
-    }
-  });
+  const paths = spritePaths(art.rows, colors);
   const body = [...paths].map(([ch, d]) => `<path d="${d}" fill="${colors[ch]}"/>`).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * px}" height="${h * px}" shape-rendering="crispEdges">${body}</svg>`;
 }
@@ -94,7 +83,7 @@ const cards = [
       <div class="label">Catalogue of small tools</div>
       <h1><em>Small, sharp</em> tools for developers, home servers and Macs.</h1>
       <div class="dots"></div>
-      <div class="paper coll">${HOME_SLUGS.map((s) => `<div class="cell">${sprite(s, 2)}</div>`).join("")}<span class="fig">Fig. 1 · The collection</span></div>
+      <div class="paper coll">${HOME_SLUGS.map((s) => `<div class="cell">${sprite(s, 1)}</div>`).join("")}<span class="fig">Fig. 1 · The collection</span></div>
       ${footer("Developer tools, apps and games")}`),
   },
   {
@@ -104,7 +93,7 @@ const cards = [
       <h1 class="narrow">Feed the <em>specimens.</em></h1>
       <div class="tiers"><span>$5</span><span>$10</span><span>$25</span><span>$100 a month</span></div>
       <div class="dots"></div>
-      <div class="paper coll">${HOME_SLUGS.map((s) => `<div class="cell">${sprite(s, 2)}</div>`).join("")}<span class="fig">Fig. 1 · The collection</span></div>
+      <div class="paper coll">${HOME_SLUGS.map((s) => `<div class="cell">${sprite(s, 1)}</div>`).join("")}<span class="fig">Fig. 1 · The collection</span></div>
       ${footer("Developer tools, apps and games")}`),
   },
   ...SPECIMENS.map((s) => {
@@ -119,7 +108,7 @@ const cards = [
         <p class="latin">${esc(s.latin)}</p>
         <p class="sub" style="top:360px">${esc(s.tagline)}</p>
         <div class="dots"></div>
-        <div class="paper big">${sprite(s.slug, Math.max(px, 8))}<span class="fig">Plate ${esc(s.no)} · ${esc(s.kind)}</span></div>
+        <div class="paper big">${sprite(s.slug, px)}<span class="fig">Plate ${esc(s.no)} · ${esc(s.kind)}</span></div>
         ${footer("A CodesWhat project")}`),
     };
   }),
@@ -132,6 +121,15 @@ try {
     viewport: { width: 1200, height: 630 },
     deviceScaleFactor: 1,
   });
+  // Save the same artwork at its native pixel size for reuse across the site.
+  await mkdir(path.join(publicDir, "sprites"), { recursive: true });
+  for (const slug of Object.keys(SPRITES)) {
+    await pg.setContent(`<!doctype html><style>body{margin:0}</style>${sprite(slug, 1)}`);
+    await pg.locator("svg").screenshot({
+      path: path.join(publicDir, "sprites", `${slug}.png`),
+      omitBackground: true,
+    });
+  }
   for (const card of cards) {
     await pg.setContent(card.html);
     await pg.evaluate(() => document.fonts.ready);
