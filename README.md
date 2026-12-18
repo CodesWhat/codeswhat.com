@@ -92,7 +92,8 @@ A project page is put together from a few files in `frontend/lib/`:
 The homepage uses the Drydock and Mouthtype screenshots to show how Scott built two of his own tools.
 
 Edit the pixel grids in `frontend/components/catalogue/sprites.ts`. Run `npm run og`
-from `frontend/` after changing a sprite, project name, tagline or status. Commit the
+from `frontend/` after changing the roster order or anything shown on a share card,
+including sprites, names, Latin names, categories, taglines and status. Commit the
 updated sprites in `public/sprites/` and share cards in `public/og.png` and `public/og/`.
 The homepage and project pages reuse the same transparent PNGs at different sizes.
 

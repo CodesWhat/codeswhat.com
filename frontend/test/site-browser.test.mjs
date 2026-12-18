@@ -315,7 +315,11 @@ test("the homepage uses the exported pixel grid for each project and the coin", 
   const page = await localPage(t);
   await page.goto(baseUrl);
   for (const slug of ["coin", ...PROJECT_SLUGS]) {
-    const images = page.locator(`img[src="/sprites/${slug}.png"]`);
+    const version = createHash("sha256")
+      .update(JSON.stringify(SPRITES[slug]))
+      .digest("hex")
+      .slice(0, 12);
+    const images = page.locator(`img[src="/sprites/${slug}.png?v=${version}"]`);
     assert.equal(await images.count(), slug === "coin" ? 1 : 2, slug);
     const { rows, palette } = SPRITES[slug];
     const actual = await images.first().evaluate(async (img) => {

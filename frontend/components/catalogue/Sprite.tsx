@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { spriteScale } from "./sprite-paths.ts";
 import { SPRITES } from "./sprites";
 
@@ -24,13 +25,14 @@ export function Sprite({
 }) {
   const art = SPRITES[slug];
   if (!art) throw new Error(`no sprite for ${slug}`);
+  const version = createHash("sha256").update(JSON.stringify(art)).digest("hex").slice(0, 12);
   const w = Math.max(...art.rows.map((r) => r.length));
   const h = art.rows.length;
   const px = spriteScale(fit, scale, SET_MAX);
   return (
     // biome-ignore lint/performance/noImgElement: these tiny native-resolution sprites must keep hard pixel edges
     <img
-      src={`/sprites/${slug}.png`}
+      src={`/sprites/${slug}.png?v=${version}`}
       width={w * px}
       height={h * px}
       alt={decorative ? "" : label}
