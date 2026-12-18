@@ -17,7 +17,7 @@ Links, `llms.txt` and `.well-known/security.txt`.
 
 - [ ] #57, the public-repo security baseline, is partly done. The remaining
       items are tracked privately.
-- [ ] Older ideas that were never built: a blog, and case studies with client quotes.
+- [ ] A blog and client case studies with quotes are still open. The homepage shows two of my own builds, Drydock and Mouthtype.
 
 ## Parked: coherent 3D brand-asset set
 

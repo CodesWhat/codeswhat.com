@@ -5,6 +5,7 @@ import { Sprite } from "@/components/catalogue/Sprite";
 import { SupportLink } from "@/components/catalogue/SupportLink";
 import { TrackedCtaLink } from "@/components/catalogue/TrackedCtaLink";
 import { homepageJsonLd, serializeJsonLd } from "@/lib/project-schema";
+import { SCREENSHOTS } from "@/lib/screenshots";
 import { BASE_URL, OG_IMAGE, SITE_CONFIG } from "@/lib/site-config";
 import { SERVICES, SPECIMENS } from "@/lib/specimens";
 import { GITHUB_SPONSORS_URL } from "@/lib/support";
@@ -31,6 +32,21 @@ export const metadata: Metadata = {
   },
 };
 
+const examples = [
+  {
+    slug: "drydock",
+    name: "Drydock",
+    title: "Which containers need an update?",
+    body: "Checking image tags by hand gets old fast. I built a self-hosted dashboard that compares running containers with their registries and flags updates in one place.",
+  },
+  {
+    slug: "mouthtype",
+    name: "Mouthtype",
+    title: "Dictation that stays on your Mac",
+    body: "I wanted to dictate into the app I was already using. Mouthtype listens while you hold a key, transcribes locally and puts the words at your cursor.",
+  },
+];
+
 export default function Home() {
   return (
     <>
@@ -40,9 +56,12 @@ export default function Home() {
       />
       <main id="main" className={styles.main}>
         <section className={styles.hero} aria-labelledby="hero-title">
-          <p className={styles.eyebrow}>Tools, apps, games, and a developer for hire</p>
+          <p className={styles.eyebrow}>Scott Benson · Independent developer</p>
           <h1 id="hero-title" className={styles.display}>
-            One developer. A lot of agents. <em>Small, sharp</em> tools.
+            <em>Small, sharp</em> tools
+            <br /> for developers,
+            <br /> home servers
+            <br /> and Macs.
           </h1>
 
           <figure className={styles.figure} aria-label="The collection">
@@ -63,15 +82,14 @@ export default function Home() {
             </div>
             <figcaption className={styles.figureCap}>
               <b>Fig. 1</b>
-              The collection, as of this morning. None have escaped.
+              Pick a specimen to jump to its field notes.
             </figcaption>
           </figure>
 
           <div className={styles.heroCopy}>
             <p className={styles.lede}>
-              CodesWhat is Scott Benson, building tools, apps and games with a crowd of coding
-              agents. The collection includes released projects and work in progress. They're filed
-              below as specimens. When you need something built, the same crew takes commissions.
+              I build open-source tools, Mac apps and the occasional game with a crew of coding
+              agents. I also take on one client project at a time.
             </p>
             <div className={styles.actions}>
               <a className={styles.btnLime} href="#specimens">
@@ -91,8 +109,8 @@ export default function Home() {
               The specimens, <em>filed and labelled.</em>
             </h2>
             <p className={styles.sectionLede}>
-              {SPECIMENS.length} projects, each drawn from its own mascot, with a Latin name that
-              fits and field notes that are mostly true. Open a plate for the full write-up.
+              {SPECIMENS.length} projects, from Docker tools to an iPhone dungeon crawler. The
+              software is real. The Latin is approximate.
             </p>
           </header>
 
@@ -115,6 +133,7 @@ export default function Home() {
                     <h3 id={`plate-${specimen.slug}`} className={styles.plateName}>
                       <Link href={`/projects/${specimen.slug}`}>{specimen.name}</Link>
                     </h3>
+                    <p className={styles.summary}>{specimen.summary}</p>
                     <p className={styles.latin}>{specimen.latin}</p>
                     <dl className={styles.field}>
                       <div>
@@ -173,11 +192,11 @@ export default function Home() {
             <div>
               <p className={styles.eyebrow}>Section II</p>
               <h2 id="services-title" className={styles.h2}>
-                CodesWhat? <em>Anything for you.</em>
+                Have a project <em>in mind?</em>
               </h2>
               <p className={styles.sectionLede}>
-                The projects above are a look at what I build. If you are building something, I can
-                help you ship it faster.
+                Here are two of my own projects. They’re good examples of the kind of work you can
+                hire me for.
               </p>
             </div>
             <aside className={`${styles.dotCard} ${styles.headNote}`} aria-label="Commissions note">
@@ -185,6 +204,29 @@ export default function Home() {
               <p className={styles.dotCardBig}>Taken on, one at a time.</p>
             </aside>
           </header>
+          <div className={styles.examples}>
+            {examples.map(({ slug, name, title, body }, i) => (
+              <article key={slug}>
+                <Link href={`/projects/${slug}`}>
+                  {/* biome-ignore lint/performance/noImgElement: the screenshots are already sized WebP files */}
+                  <img
+                    src={`/shots/${slug}-800.webp`}
+                    alt={SCREENSHOTS[slug]?.alt ?? name}
+                    loading="lazy"
+                    decoding="async"
+                    width="800"
+                    height="556"
+                  />
+                </Link>
+                <p className={styles.eyebrow}>
+                  Build 0{i + 1} · {name}
+                </p>
+                <h3>{title}</h3>
+                <p>{body}</p>
+                <Link href={`/projects/${slug}`}>Explore {name} ↗</Link>
+              </article>
+            ))}
+          </div>
           <ol className={styles.services}>
             {SERVICES.map((service, i) => (
               <li key={service.title}>

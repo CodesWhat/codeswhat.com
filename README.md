@@ -73,12 +73,14 @@ A project page is put together from a few files in `frontend/lib/`:
 - `project-slugs.ts` lists every project, in the same order as `site-config.ts`.
 - `site-config.ts` has the name, description, license and language. Set `retired: true` when a
   project won't get more updates. Its page stays up and says so.
-- `specimens.ts` has the field notes, repo and docs links, and the "Runs on" line. The
+- `specimens.ts` has the homepage summaries, field notes, repo and docs links, and the "Runs on" line. The
   Releases button and the Help link come from the repo link. Without one, Help is our email
   address. When a project changes what it needs to run, update its line here too.
 - `screenshots.ts` has the screenshot's height and alt text. The images go in
   `frontend/public/shots/` as `<slug>-800.webp` and `<slug>-1600.webp`. Only use ones the
   project already publishes, with demo data in them.
+
+The homepage uses the Drydock and Mouthtype screenshots to show how Scott built two of his own tools.
 
 The pixel art is in `frontend/components/catalogue/sprites.ts`. The share images,
 `frontend/public/og.png` and `frontend/public/og/`, are drawn from the same data but committed as PNGs, so run `npm run og`

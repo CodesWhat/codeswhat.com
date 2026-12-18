@@ -221,8 +221,8 @@
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 48px;
-  padding: 56px 0 72px;
+  gap: 24px 5%;
+  padding: 44px 0 54px;
   border-bottom: 1px solid var(--ink);
 }
 
@@ -618,70 +618,67 @@
   box-shadow: 8px 8px 0 var(--lime);
   margin: 0;
 }
+.hero .display {
+  font-size: clamp(54px, 7.5vw, 104px);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+.hero > .eyebrow {
+  margin: 0;
+}
 .hero .figure {
   justify-self: center;
-  width: min(100%, 380px);
+  width: min(97%, 510px);
+  align-self: center;
+  padding: 28px 20px 18px;
 }
 .heroCopy {
   min-width: 0;
 }
+.heroCopy .lede {
+  margin: 0;
+  max-width: 53ch;
+}
 .figureLink {
-  position: relative;
   display: grid;
   justify-items: center;
   align-items: end;
   color: inherit;
   text-decoration: none;
+  width: 100%;
+  gap: 8px;
+  align-content: end;
 }
 .figureName {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  margin-top: 2px;
-  font-family: var(--font-cat-mono), monospace;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  font:
+    12px / 1.15 var(--font-cat-mono),
+    monospace;
   color: var(--ink);
-  opacity: 0;
-  pointer-events: none;
+  text-align: center;
+  min-height: 2.3em;
+  overflow-wrap: anywhere;
 }
-.figureLink:hover .figureName,
-.figureLink:focus-visible .figureName {
-  opacity: 1;
+.figureLink:hover .figureName {
+  text-decoration: underline;
 }
-@media (min-width: 1000px) {
+@media (prefers-reduced-motion: no-preference) {
+  .figureLink:hover svg {
+    transform: translateY(-4px);
+  }
+}
+@media (min-width: 900px) {
   .hero {
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: 32px 56px;
+    grid-template-columns: 1.15fr 1fr;
     align-items: start;
   }
-  .hero > .eyebrow,
-  .hero > .display {
-    grid-column: 1 / -1;
-  }
-  .hero > .eyebrow {
-    margin-bottom: -18px;
-  }
   .hero .figure {
-    grid-column: 2;
-    grid-row: 3;
-    margin-right: 12px;
-  }
-  .heroCopy {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  .heroCopy .lede {
-    margin-top: 0;
+    grid-area: 1 / 2 / 4 / 3;
   }
 }
 .figureGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px 8px;
+  gap: 22px 6px;
   align-items: end;
   justify-items: center;
 }
@@ -693,7 +690,9 @@
   height: auto;
 }
 .figureCap {
-  margin: 14px 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin: 18px 0 0;
   font-size: 14px;
   font-style: italic;
 }
@@ -1230,4 +1229,92 @@
   background: transparent;
   color: var(--ink);
   font-family: var(--font-cat-mono), monospace;
+}
+
+.summary {
+  margin: 14px 0 4px;
+  font-size: 18px;
+  line-height: 1.4;
+  max-width: 43ch;
+}
+.examples {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px;
+  margin: 34px 0 48px;
+}
+.examples img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.44;
+  object-fit: contain;
+  background: var(--panel);
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 5px 5px var(--lime);
+  margin-bottom: 26px;
+}
+.examples h3 {
+  font: 400 clamp(32px, 3vw, 46px) / 1.06 var(--font-cat-serif);
+  margin: 12px 0;
+}
+.examples h3 + p {
+  color: var(--muted);
+  max-width: 52ch;
+  margin: 0 0 12px;
+}
+@media (max-width: 899px) {
+  .heroCopy {
+    grid-row: 3;
+  }
+  .hero .display {
+    font-size: clamp(45px, 13vw, 90px);
+  }
+  .hero .figure {
+    margin-top: 14px;
+  }
+  .display br {
+    display: none;
+  }
+  .examples {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 590px) {
+  .hero {
+    padding-top: 30px;
+  }
+  .hero .figure {
+    padding: 20px 8px 14px;
+  }
+  .figureGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 4px;
+  }
+  .figureLink:nth-last-child(2):nth-child(4n + 1) {
+    grid-column: auto;
+  }
+  .figureLink:last-child:nth-child(3n + 1) {
+    grid-column: 2;
+  }
+  .figureCap {
+    padding-inline: 8px;
+  }
+}
+@media (min-width: 980px) and (max-width: 1150px) {
+  .plates {
+    column-gap: 32px;
+  }
+  .plates li:not(:first-child) .plate {
+    grid-template-columns: 150px minmax(0, 1fr);
+    column-gap: 18px;
+  }
+  .plates li:not(:first-child) .portrait {
+    width: 150px;
+    height: 150px;
+  }
+  .plateBody {
+    overflow-wrap: anywhere;
+  }
 }
