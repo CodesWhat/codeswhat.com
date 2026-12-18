@@ -279,6 +279,11 @@ test("homepage renders the specimen plates and the theme toggle flips and persis
   for (const slug of ["drydock", "mouthtype"]) {
     const example = page.locator(`#services a[href="/projects/${slug}"] img`);
     await example.scrollIntoViewIfNeeded();
+    await page.waitForFunction(
+      (img) => img.complete && img.naturalWidth > 0,
+      await example.elementHandle(),
+      { timeout: 5_000 },
+    );
     await example.evaluate((img) => img.decode());
     assert.equal(await example.getAttribute("alt"), SCREENSHOTS[slug].alt);
   }
