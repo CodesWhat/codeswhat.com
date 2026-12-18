@@ -11,7 +11,7 @@ export const SITE_CONFIG = {
   /** Brand name in the header/footer/metadata. */
   name: "CodesWhat",
   /** Short tagline used in titles and OG metadata. */
-  tagline: "Small, sharp tools from one developer and a lot of agents",
+  tagline: "Small, sharp tools for developers, home servers and Macs",
   /** Default meta / OpenGraph / description. */
   description:
     "Developer tools, Mac apps and games from Scott Benson: Docker and MCP tools, local dictation, a job-search workspace and a live bot census.",
