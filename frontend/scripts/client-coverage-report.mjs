@@ -18,7 +18,7 @@ const { FlattenMap, eachMapping } = require("@jridgewell/trace-mapping");
 // raised. Any drop fails. When a component's code changes, rerun the report and move the
 // floor to match; a higher number is always fine to commit.
 const FLOORS = {
-  EmailSignupForm: { lines: 255, arms: 76 },
+  EmailSignupForm: { lines: 262, arms: 81 },
   ThemeToggle: { lines: 15, arms: 5 },
   SupportLink: { lines: 4, arms: 1 },
   SupportNavLink: { lines: 12, arms: 3 },
