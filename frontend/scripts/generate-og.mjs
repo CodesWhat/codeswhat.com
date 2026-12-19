@@ -5,8 +5,6 @@ import { mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { spritePaths } from "../components/catalogue/sprite-paths.ts";
-import { SPRITES } from "../components/catalogue/sprites.ts";
 import { SPECIMENS } from "../lib/specimens.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -22,16 +20,14 @@ const [serif, italic, sans, mono] = await Promise.all([
   font("jetbrains-mono-latin-wght-normal.woff2"),
 ]);
 
-/** Row-string sprite to whole-pixel inline SVG, one path per colour. */
-function sprite(slug, px) {
-  const art = SPRITES[slug];
-  if (!art) throw new Error(`no sprite for ${slug}`);
-  const colors = { k: "#111827", ...art.palette };
-  const w = Math.max(...art.rows.map((r) => r.length));
-  const h = art.rows.length;
-  const paths = spritePaths(art.rows, colors);
-  const body = [...paths].map(([ch, d]) => `<path d="${d}" fill="${colors[ch]}"/>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * px}" height="${h * px}" shape-rendering="crispEdges">${body}</svg>`;
+const artwork = new Map();
+for (const slug of ["coin", ...SPECIMENS.map((s) => s.slug)]) {
+  const bytes = await readFile(path.join(publicDir, "sprites", `${slug}.webp`));
+  artwork.set(slug, bytes.toString("base64"));
+}
+
+function sprite(slug, size) {
+  return `<img width="${size}" height="${size}" alt="" src="data:image/webp;base64,${artwork.get(slug)}">`;
 }
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -67,11 +63,10 @@ footer .l { display: flex; align-items: center; gap: 12px; }
 `;
 
 function page(body) {
-  const coin = sprite("coin", 1);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${CSS}</style></head><body>${body.replaceAll("{{COIN}}", coin)}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${CSS}</style></head><body>${body}</body></html>`;
 }
 
-const brand = `<div class="brand">${sprite("coin", 1).replace('width="32" height="32"', 'width="40" height="40"')}<span>CodesWhat<em class="q">?</em></span></div>`;
+const brand = `<div class="brand">${sprite("coin", 40)}<span>CodesWhat<em class="q">?</em></span></div>`;
 const footer = (left) =>
   `<footer><span class="l">${left}</span><span>codeswhat.com</span></footer>`;
 
@@ -83,7 +78,7 @@ const cards = [
       <div class="label">Catalogue of small tools</div>
       <h1><em>Small, sharp</em> tools for developers, home servers and Macs.</h1>
       <div class="dots"></div>
-      <div class="paper coll">${HOME_SLUGS.map((s) => `<div class="cell">${sprite(s, 1)}</div>`).join("")}<span class="fig">Fig. 1 · The collection</span></div>
+      <div class="paper coll">${HOME_SLUGS.map((s) => `<div class="cell">${sprite(s, 72)}</div>`).join("")}<span class="fig">Fig. 1 · The collection</span></div>
       ${footer("Developer tools, apps and games")}`),
   },
   {
@@ -93,13 +88,10 @@ const cards = [
       <h1 class="narrow">Feed the <em>specimens.</em></h1>
       <div class="tiers"><span>$5</span><span>$10</span><span>$25</span><span>$100 a month</span></div>
       <div class="dots"></div>
-      <div class="paper coll">${HOME_SLUGS.map((s) => `<div class="cell">${sprite(s, 1)}</div>`).join("")}<span class="fig">Fig. 1 · The collection</span></div>
+      <div class="paper coll">${HOME_SLUGS.map((s) => `<div class="cell">${sprite(s, 72)}</div>`).join("")}<span class="fig">Fig. 1 · The collection</span></div>
       ${footer("Developer tools, apps and games")}`),
   },
   ...SPECIMENS.map((s) => {
-    const art = SPRITES[s.slug];
-    const w = Math.max(...art.rows.map((r) => r.length));
-    const px = Math.floor(300 / Math.max(w, art.rows.length)) || 1;
     return {
       out: path.join(publicDir, `og/${s.slug}.png`),
       html: page(`${brand}
@@ -108,7 +100,7 @@ const cards = [
         <p class="latin">${esc(s.latin)}</p>
         <p class="sub" style="top:360px">${esc(s.tagline)}</p>
         <div class="dots"></div>
-        <div class="paper big">${sprite(s.slug, px)}<span class="fig">Plate ${esc(s.no)} · ${esc(s.kind)}</span></div>
+        <div class="paper big">${sprite(s.slug, 300)}<span class="fig">Plate ${esc(s.no)} · ${esc(s.kind)}</span></div>
         ${footer("A CodesWhat project")}`),
     };
   }),
@@ -121,18 +113,12 @@ try {
     viewport: { width: 1200, height: 630 },
     deviceScaleFactor: 1,
   });
-  // Save the same artwork at its native pixel size for reuse across the site.
-  await mkdir(path.join(publicDir, "sprites"), { recursive: true });
-  for (const slug of Object.keys(SPRITES)) {
-    await pg.setContent(`<!doctype html><style>body{margin:0}</style>${sprite(slug, 1)}`);
-    await pg.locator("svg").screenshot({
-      path: path.join(publicDir, "sprites", `${slug}.png`),
-      omitBackground: true,
-    });
-  }
   for (const card of cards) {
     await pg.setContent(card.html);
-    await pg.evaluate(() => document.fonts.ready);
+    await pg.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all([...document.images].map((image) => image.decode()));
+    });
     const fits = await pg.evaluate(() =>
       [...document.querySelectorAll("h1, .name, .sub, .latin")].every(
         (el) =>

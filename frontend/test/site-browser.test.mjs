@@ -6,7 +6,6 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { chromium, firefox, webkit } from "playwright-core";
-import { SPRITES } from "../components/catalogue/sprites.ts";
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
 import { SCREENSHOTS } from "../lib/screenshots.ts";
 import { SPECIMEN_EXAMPLES } from "../lib/specimen-examples.ts";
@@ -311,32 +310,27 @@ test("homepage renders the specimen plates and the theme toggle flips and persis
   assert.deepEqual(errors, []);
 });
 
-test("the homepage uses the exported pixel grid for each project and the coin", async (t) => {
+test("catalogue and project pages reuse full-resolution artwork at every size", async (t) => {
   const page = await localPage(t);
   await page.goto(baseUrl);
-  for (const slug of ["coin", ...PROJECT_SLUGS]) {
-    const version = createHash("sha256")
-      .update(JSON.stringify(SPRITES[slug]))
-      .digest("hex")
-      .slice(0, 12);
-    const images = page.locator(`img[src="/sprites/${slug}.png?v=${version}"]`);
-    assert.equal(await images.count(), slug === "coin" ? 1 : 2, slug);
-    const { rows, palette } = SPRITES[slug];
-    const actual = await images.first().evaluate(async (img) => {
-      await img.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const context = canvas.getContext("2d");
-      context.drawImage(img, 0, 0);
-      return Array.from(context.getImageData(0, 0, canvas.width, canvas.height).data);
-    });
-    const expected = rows.flatMap((row) =>
-      [...row].flatMap((key) =>
-        key === "." ? [0, 0, 0, 0] : [...Buffer.from(palette[key].slice(1), "hex"), 255],
-      ),
-    );
-    assert.deepEqual(actual, expected, slug);
+  async function check(slug, count) {
+    const bytes = readFileSync(new URL(`../public/sprites/${slug}.webp`, import.meta.url));
+    const version = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+    const images = page.locator(`img[src="/sprites/${slug}.webp?v=${version}"]`);
+    assert.equal(await images.count(), count, slug);
+    for (const image of await images.all()) {
+      const dimensions = await image.evaluate(async (img) => {
+        await img.decode();
+        return [img.naturalWidth, img.naturalHeight, getComputedStyle(img).imageRendering];
+      });
+      assert.deepEqual(dimensions, [1254, 1254, "auto"], slug);
+    }
+  }
+  await check("coin", 1);
+  for (const slug of PROJECT_SLUGS) await check(slug, 2);
+  for (const slug of PROJECT_SLUGS) {
+    await page.goto(new URL(`/projects/${slug}`, baseUrl).href);
+    await check(slug, 1);
   }
 });
 
