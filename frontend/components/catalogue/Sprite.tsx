@@ -1,43 +1,38 @@
-import { createHash } from "node:crypto";
-import { spriteScale } from "./sprite-paths.ts";
-import { SPRITES } from "./sprites";
+import { readFileSync } from "node:fs";
+import { PROJECT_SLUGS } from "@/lib/project-slugs";
+import { spritePath } from "./sprite-paths";
 
-/** Longest side across the whole set, so one integer scale fits every sprite and they all share an art-pixel size. */
-const SET_MAX = Math.max(
-  ...Object.values(SPRITES).flatMap((a) => [a.rows.length, ...a.rows.map((r) => r.length)]),
+const sources = new Map<string, string>(
+  ["coin", ...PROJECT_SLUGS].map((slug) => [
+    slug,
+    spritePath(slug, readFileSync(`public/sprites/${slug}.webp`)),
+  ]),
 );
 
 export function Sprite({
   slug,
-  scale,
-  fit,
+  size,
   label,
   decorative = false,
   className,
 }: {
   slug: string;
-  scale: number;
-  /** when set, the largest whole-number scale that keeps the biggest sprite in the set inside a fit x fit box, so every sprite uses the same scale */
-  fit?: number;
+  size: number;
   label: string;
   decorative?: boolean;
   className?: string;
 }) {
-  const art = SPRITES[slug];
-  if (!art) throw new Error(`no sprite for ${slug}`);
-  const version = createHash("sha256").update(JSON.stringify(art)).digest("hex").slice(0, 12);
-  const w = Math.max(...art.rows.map((r) => r.length));
-  const h = art.rows.length;
-  const px = spriteScale(fit, scale, SET_MAX);
+  const src = sources.get(slug);
+  if (!src) throw new Error(`no sprite for ${slug}`);
   return (
-    // biome-ignore lint/performance/noImgElement: these tiny native-resolution sprites must keep hard pixel edges
+    // biome-ignore lint/performance/noImgElement: reuse the full-resolution WebP at every display size
     <img
-      src={`/sprites/${slug}.png?v=${version}`}
-      width={w * px}
-      height={h * px}
+      src={src}
+      width={size}
+      height={size}
       alt={decorative ? "" : label}
       className={className}
-      style={{ maxWidth: "100%", height: "auto", imageRendering: "pixelated" }}
+      style={{ maxWidth: "100%", height: "auto" }}
     />
   );
 }

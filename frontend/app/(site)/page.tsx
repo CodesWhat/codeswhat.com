@@ -73,7 +73,7 @@ export default function Home() {
                   href={`#plate-${s.slug}`}
                   aria-label={s.name}
                 >
-                  <Sprite slug={s.slug} scale={1} label={s.alt} decorative />
+                  <Sprite slug={s.slug} size={72} label={s.alt} decorative />
                   <span className={styles.figureName} aria-hidden="true">
                     {s.name}
                   </span>
@@ -119,12 +119,7 @@ export default function Home() {
               <li key={specimen.slug}>
                 <article className={styles.plate} aria-labelledby={`plate-${specimen.slug}`}>
                   <div className={styles.portrait}>
-                    <Sprite
-                      slug={specimen.slug}
-                      scale={5}
-                      fit={i === 0 ? 288 : 176}
-                      label={specimen.alt}
-                    />
+                    <Sprite slug={specimen.slug} size={i === 0 ? 284 : 144} label={specimen.alt} />
                   </div>
                   <div className={styles.plateBody}>
                     <p className={styles.plateNo}>

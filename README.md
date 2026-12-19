@@ -91,11 +91,16 @@ A project page is put together from a few files in `frontend/lib/`:
 
 The homepage uses the Drydock and Mouthtype screenshots to show how Scott built two of his own tools.
 
-Edit the pixel grids in `frontend/components/catalogue/sprites.ts`. Run `npm run og`
-from `frontend/` after changing the roster order or anything shown on a share card,
-including sprites, names, Latin names, categories, taglines and status. Commit the
-updated sprites in `public/sprites/` and share cards in `public/og.png` and `public/og/`.
-The homepage and project pages reuse the same transparent PNGs at different sizes.
+The header, catalogue, project pages and share cards use the transparent WebPs
+in `frontend/public/sprites/`. Keep the 1254 × 1254 originals at full resolution.
+We used cwebp at quality 94 with sharp YUV conversion and lossless alpha.
+The browser sizes the same image for each placement. Changing its bytes updates
+the URL on the next build.
+
+Run `npm run og` from `frontend/` after changing the roster order or anything
+shown on a share card, including artwork, names, Latin names, categories,
+taglines and status. Commit the updated artwork and the regenerated cards in
+`public/og.png` and `public/og/`.
 
 Analytics uses the shared CodesWhat Public Websites PostHog project through
 `e.codeswhat.com`, with the existing cookieless sanitizer. Local
