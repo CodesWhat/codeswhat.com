@@ -34,9 +34,9 @@ stops its own server, or uses the one at `POSTHOG_BROWSER_BASE_URL`;
 it requires a production build made with `npm run build:test`, because `/support` and
 the Turnstile widget read their fixtures at build time.
 
-`npm run og` exports the transparent PNGs in `public/sprites/` and the share cards
-in `public/og*` with playwright-core and locally installed Google Chrome. The build
-doesn’t regenerate these files. After
+`npm run og` reads the full-resolution WebPs in `public/sprites/` and renders
+the share cards in `public/og*` with playwright-core and locally installed
+Google Chrome. The build doesn't regenerate the cards. After
 `npm ci`, provision Chrome once with `npx playwright-core install chrome` before
 running `npm run og`. Installing `playwright-core` alone doesn't install Chrome.
 

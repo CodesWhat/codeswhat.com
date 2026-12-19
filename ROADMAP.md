@@ -4,7 +4,7 @@ Loose, personal roadmap for the CodesWhat homepage. Not a ticket tracker. Just
 the open ideas worth not forgetting; shipped work lives in the git history.
 
 The Catalogue design is the shipped homepage: CSS and pixel-sprite specimen
-plates (`frontend/components/catalogue/sprites.ts`). The old WebGL homepage and
+plates (`frontend/public/sprites/`). The old WebGL homepage and
 its progressive-enhancement fallback plan are gone with it.
 
 Already shipped, so not on the list below: double opt-in newsletter signup with
@@ -22,7 +22,7 @@ Links, `llms.txt` and `.well-known/security.txt`.
 ## Parked: coherent 3D brand-asset set
 
 Keep the dev-only capture rig for future brand work. The studio routes return
-404 in production. The catalogue and share cards use the same pixel grids.
+404 in production. The catalogue and share cards use the same full-resolution WebPs.
 
 `frontend/scripts/capture-assets.mjs` and the `/studio/*`
 routes still work. What exists today: `exports/coin/` (light and dark spin WebP)

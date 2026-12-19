@@ -46,7 +46,7 @@ export const targets = {
     break: 89,
   },
   sprite: {
-    // The row-run encoder and scale rule behind the catalogue sprites.
+    // Content-versioned paths for the catalogue artwork.
     mutate: ["components/catalogue/sprite-paths.ts"],
     command: "node --experimental-strip-types --test test/sprite-paths.property.test.ts",
     break: 98,

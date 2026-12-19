@@ -15,7 +15,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className={styles.masthead}>
         <div className={styles.mastheadMain}>
           <Link href="/" className={styles.brand}>
-            <Sprite slug="coin" scale={1} label="" decorative className={styles.coin} />
+            <Sprite slug="coin" size={36} label="" decorative className={styles.coin} />
             <span>
               CodesWhat<em>?</em>
             </span>
