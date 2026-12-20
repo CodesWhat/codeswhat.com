@@ -406,6 +406,7 @@ test("Renovate targets dev and keeps both Biome pins aligned with the package", 
   assert.deepEqual(config.baseBranchPatterns, ["dev"]);
   assert.ok(config.extends.includes("local>CodesWhat/.github:renovate-config"));
   const version = JSON.parse(read("frontend/package.json")).devDependencies["@biomejs/biome"];
+  assert.match(version, /\S/, "frontend must declare @biomejs/biome");
   for (const path of ["frontend/biome.json", ".qlty/qlty.toml"]) {
     const matches = config.customManagers
       .filter(
