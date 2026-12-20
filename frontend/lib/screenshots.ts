@@ -1,10 +1,10 @@
 type Screenshot = {
-  /** Size of the 1600px-wide file. There's an 800px one beside it. */
+  original?: { src: string; width: number };
   height: number;
   alt: string;
 };
 
-/** Each one is an image its project already publishes, resized for this site. See public/shots. */
+/** Each one is an image its project already publishes, prepared for this site. See public/shots. */
 export const SCREENSHOTS: Partial<Record<string, Screenshot>> = {
   drydock: {
     height: 942,
@@ -23,7 +23,8 @@ export const SCREENSHOTS: Partial<Record<string, Screenshot>> = {
     alt: "CareerRat in a terminal, with saved jobs and fit scores on the left and a chat with the agent on the right",
   },
   dilated: {
-    height: 1102,
-    alt: "Dilated's overview window, showing that the Mac is sleeping normally and automation is paused",
+    original: { src: "/shots/dilated-c7510316.png", width: 1800 },
+    height: 1240,
+    alt: "Dilated Overview showing that Dilated is idle and automation is paused",
   },
 };
