@@ -310,6 +310,34 @@ test("homepage renders the specimen plates and the theme toggle flips and persis
   assert.deepEqual(errors, []);
 });
 
+test("pages opened before the WebP migration can still fetch their PNGs", async () => {
+  // These URLs shipped in #271. Keep this list independent of the current roster.
+  const versions = {
+    drydock: "0548a72cc331",
+    sockguard: "09cb347909e8",
+    portwing: "6ea0830dcf91",
+    "portkey-admin-mcp": "4fded1d8339f",
+    mouthtype: "1bd68d773d87",
+    idlescreen: "b42af8e30f4d",
+    careerrat: "b1dfc931d815",
+    "systema-machinae": "812521a6844f",
+    dilated: "69b9d3f9e5fe",
+    "conga-crawler": "c021dc9e56ba",
+    coin: "5a7409306fe2",
+  };
+  for (const [slug, version] of Object.entries(versions)) {
+    const path = `/sprites/${slug}.png`;
+    const response = await fetch(`${baseUrl}${path}?v=${version}`, {
+      signal: AbortSignal.timeout(5000),
+      redirect: "error",
+    });
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("content-type"), "image/png", path);
+    const png = readFileSync(new URL(`../public${path}`, import.meta.url));
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), png, path);
+  }
+});
+
 test("catalogue and project pages reuse full-resolution artwork at every size", async (t) => {
   const page = await localPage(t);
   await page.goto(baseUrl);

@@ -400,6 +400,30 @@ test("tests downloads a pinned gitleaks binary, checks its sha256 and scans hist
   );
 });
 
+test("Renovate targets dev and keeps both Biome pins aligned with the package", () => {
+  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+  const config = JSON.parse(read("renovate.json"));
+  assert.deepEqual(config.baseBranchPatterns, ["dev"]);
+  assert.ok(config.extends.includes("local>CodesWhat/.github:renovate-config"));
+  const version = JSON.parse(read("frontend/package.json")).devDependencies["@biomejs/biome"];
+  for (const path of ["frontend/biome.json", ".qlty/qlty.toml"]) {
+    const matches = config.customManagers
+      .filter(
+        (manager) =>
+          manager.depNameTemplate === "@biomejs/biome" &&
+          manager.managerFilePatterns.some((pattern) =>
+            new RegExp(pattern.slice(1, -1)).test(path),
+          ),
+      )
+      .flatMap((manager) =>
+        manager.matchStrings.map(
+          (pattern) => new RegExp(pattern).exec(read(path))?.groups?.currentValue,
+        ),
+      );
+    assert.deepEqual(matches, [version], path);
+  }
+});
+
 test("the Playwright container image tag matches playwright-core in package-lock.json", () => {
   const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8"));
   const locked = lock.packages["node_modules/playwright-core"].version;
