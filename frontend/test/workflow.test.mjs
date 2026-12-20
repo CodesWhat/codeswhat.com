@@ -417,9 +417,15 @@ test("Renovate targets dev and keeps both Biome pins aligned with the package", 
           ),
       )
       .flatMap((manager) =>
-        manager.matchStrings.map(
-          (pattern) => new RegExp(pattern).exec(read(path))?.groups?.currentValue,
-        ),
+        manager.matchStrings.map((pattern) => {
+          const source = read(path);
+          const matcher = new RegExp(pattern);
+          if (path === "frontend/biome.json") {
+            const decoy = `{ // https://biomejs.dev/schemas/${version}/schema.json\n  "$schema": "stale" }`;
+            assert.doesNotMatch(decoy, matcher);
+          }
+          return matcher.exec(source)?.groups?.currentValue;
+        }),
       );
     assert.deepEqual(matches, [version], path);
   }

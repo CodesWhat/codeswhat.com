@@ -15,7 +15,7 @@
       "customType": "regex",
       "description": "Biome schema URL in frontend/biome.json",
       "managerFilePatterns": ["/^frontend/biome\\.json$/"],
-      "matchStrings": ["https://biomejs\\.dev/schemas/(?<currentValue>[^/\"]+)/schema\\.json"],
+      "matchStrings": ["^\\s*\\{\\s*\"\\$schema\"\\s*:\\s*\"https://biomejs\\.dev/schemas/(?<currentValue>[^/\"]+)/schema\\.json\""],
       "datasourceTemplate": "npm",
       "depNameTemplate": "@biomejs/biome"
     },
