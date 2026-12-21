@@ -92,7 +92,8 @@ A project page is put together from a few files in `frontend/lib/`:
   `original.src` and `original.width` and let Next serve responsive sizes. Dilated uses
   [the Overview capture](https://github.com/CodesWhat/dilated/blob/deee461/docs/screenshots/overview.png)
   unchanged. Refresh its filename with the first eight characters of the Git blob ID
-  and update the dimensions and alt text when the capture changes.
+  and update the dimensions and alt text when the capture changes. Keep both older
+  Dilated WebPs for tabs that still need to load the screenshot.
 
 The homepage uses the Drydock and Mouthtype screenshots to show how Scott built two of his own tools.
 
