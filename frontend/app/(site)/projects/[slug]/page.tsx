@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import styles from "@/components/catalogue/catalogue.module.css";
@@ -145,18 +146,28 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
 
         {shot ? (
           <div className={styles.shot}>
-            {/* biome-ignore lint/performance/noImgElement: the files are already WebP at both sizes we serve */}
-            <img
-              src={`/shots/${s.slug}-1600.webp`}
-              srcSet={`/shots/${s.slug}-800.webp 800w, /shots/${s.slug}-1600.webp 1600w`}
-              // Phones get 60vw, not 100vw, so a 3x screen takes the 800px file. That's still 2x.
-              sizes="(min-width: 1080px) 1000px, (max-width: 600px) 60vw, 100vw"
-              width={1600}
-              height={shot.height}
-              alt={shot.alt}
-              loading="lazy"
-              decoding="async"
-            />
+            {shot.original ? (
+              <Image
+                src={shot.original.src}
+                width={shot.original.width}
+                height={shot.height}
+                alt={shot.alt}
+                sizes="(min-width: 1080px) 1000px, 100vw"
+              />
+            ) : (
+              // biome-ignore lint/performance/noImgElement: both responsive WebPs are prebuilt
+              <img
+                src={`/shots/${s.slug}-1600.webp`}
+                srcSet={`/shots/${s.slug}-800.webp 800w, /shots/${s.slug}-1600.webp 1600w`}
+                // Phones get 60vw, not 100vw, so a 3x screen takes the 800px file. That's still 2x.
+                sizes="(min-width: 1080px) 1000px, (max-width: 600px) 60vw, 100vw"
+                width={1600}
+                height={shot.height}
+                alt={shot.alt}
+                loading="lazy"
+                decoding="async"
+              />
+            )}
           </div>
         ) : null}
 

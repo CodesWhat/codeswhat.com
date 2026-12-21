@@ -79,12 +79,19 @@ function webpSize(path: string) {
   return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
 }
 
-test("every screenshot belongs to a project page and both files match the size the page reserves", () => {
+test("every screenshot belongs to a project page and its files match the size the page reserves", () => {
   const entries = Object.entries(SCREENSHOTS);
   assert.ok(entries.length > 0);
   for (const [slug, shot] of entries) {
     assert.ok((PROJECT_SLUGS as readonly string[]).includes(slug), slug);
     assert.ok(shot?.alt.trim(), slug);
+    if (shot?.original) {
+      const png = readFileSync(new URL(`../public${shot.original.src}`, import.meta.url));
+      assert.equal(png.toString("ascii", 1, 4), "PNG");
+      assert.equal(png.readUInt32BE(16), shot.original.width);
+      assert.equal(png.readUInt32BE(20), shot.height);
+      continue;
+    }
     assert.deepEqual(webpSize(`/shots/${slug}-1600.webp`), [1600, shot?.height], slug);
     const [width, height] = webpSize(`/shots/${slug}-800.webp`);
     assert.equal(width, 800, slug);

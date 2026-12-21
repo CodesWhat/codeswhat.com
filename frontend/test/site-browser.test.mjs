@@ -603,6 +603,26 @@ test("project screenshots load at the size the page reserved for them", {
   assert.equal(await page.locator('img[src^="/shots/"]').count(), 0);
 });
 
+test("already-open Dilated pages can still fetch the previous screenshots", async () => {
+  // Pages served before the Overview update can still lazy-load either WebP from 684b263.
+  for (const [path, digest] of [
+    ["/shots/dilated-800.webp", "75b74352078a737c3feb21a407f88002e46e2c6a46c9d778576550a084571194"],
+    [
+      "/shots/dilated-1600.webp",
+      "816befd3817265b13f9a01e125a6185e6893b7ba8a7e347428abcd60cdcbcb7e",
+    ],
+  ]) {
+    const response = await fetch(`${baseUrl}${path}`, {
+      signal: AbortSignal.timeout(5000),
+      redirect: "error",
+    });
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("content-type"), "image/webp", path);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), digest, path);
+  }
+});
+
 test("light is the default paper when the system has no dark preference", {
   timeout: 15_000,
 }, async (t) => {
