@@ -310,6 +310,50 @@ test("homepage renders the specimen plates and the theme toggle flips and persis
   assert.deepEqual(errors, []);
 });
 
+test("pages opened before the WebP migration can still fetch their PNGs", async () => {
+  // These URLs shipped in #271. Keep this list independent of the current roster.
+  // Pair each shipped URL version with the SHA-256 of its PNG at 29f4ee5.
+  const originals = {
+    drydock: ["0548a72cc331", "8a49a5bebe2953cfdc3ac04005a72741d3ea0f0c14f43a01f1dbbbc7a5cbea13"],
+    sockguard: ["09cb347909e8", "298b9919b6535a983547e10fc6f6e8bbd78083030ece795565dd4c536e08f2b1"],
+    portwing: ["6ea0830dcf91", "f8ec9b2916d4e83974a8426bd2c2c5e8f26460b433c15da906ee6e029019efb9"],
+    "portkey-admin-mcp": [
+      "4fded1d8339f",
+      "ab0912cc40b0d3881bb8a5efb6ebbda98df2325eb31cecece44ae33f3c9c3229",
+    ],
+    mouthtype: ["1bd68d773d87", "9640ae3fc8228ea16aad7b4c047a6c207073adcbb8f51ae79ed7c2e41da6d69c"],
+    idlescreen: [
+      "b42af8e30f4d",
+      "f616d9bbb52c75ec698fa025731e63fd5538ba0c54f3970e6095322f86a205a5",
+    ],
+    careerrat: ["b1dfc931d815", "aa6597ec7f9cd619e59c4a697348848d4b3377ebfb1592d9452b2d2b4b0a4d67"],
+    "systema-machinae": [
+      "812521a6844f",
+      "15e1a295b385cd48b06e89c70fe7efd684c2d775eabeaf52e45d9df1d5657c18",
+    ],
+    dilated: ["69b9d3f9e5fe", "e25bedb6a7f734cfb7dda04d7e3a36803be68a2a650ba9d9d7bcdf8568abcedb"],
+    "conga-crawler": [
+      "c021dc9e56ba",
+      "5e5da0653c41ede6614348534e0269693467420a7a9ed7c5e2eebc47f7dbf734",
+    ],
+    coin: ["5a7409306fe2", "cc6fd2b566d617a7698e1cfe96591b9b5544efd9c9ef6eb1042773cb2360bbf1"],
+  };
+  assert.equal(Object.keys(originals).length, 11);
+  for (const [slug, [version, digest]] of Object.entries(originals)) {
+    const path = `/sprites/${slug}.png`;
+    const response = await fetch(`${baseUrl}${path}?v=${version}`, {
+      signal: AbortSignal.timeout(5000),
+      redirect: "error",
+    });
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("content-type"), "image/png", path);
+    const png = readFileSync(new URL(`../public${path}`, import.meta.url));
+    const body = Buffer.from(await response.arrayBuffer());
+    assert.deepEqual(body, png, path);
+    assert.equal(createHash("sha256").update(png).digest("hex"), digest, path);
+  }
+});
+
 test("catalogue and project pages reuse full-resolution artwork at every size", async (t) => {
   const page = await localPage(t);
   await page.goto(baseUrl);
