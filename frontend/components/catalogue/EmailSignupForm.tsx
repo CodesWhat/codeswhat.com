@@ -86,10 +86,15 @@ export function EmailSignupForm() {
   const [duplicate, setDuplicate] = useState(false);
   // Until hydration there is no submit handler, so a native submit would navigate.
   const [hydrated, setHydrated] = useState(false);
+  // The error is about the address itself, not the service, and it hasn't been edited since.
+  const [addressRejected, setAddressRejected] = useState(false);
 
   const container = useRef<HTMLDivElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const honeypotInput = useRef<HTMLInputElement>(null);
+  // Set while a submit has the field disabled, which drops focus on <body>.
+  const submitted = useRef(false);
+  const refocusing = useRef(false);
   const challenge = useRef<ChallengeState>({
     widgetId: null,
     starting: null,
@@ -114,6 +119,18 @@ export function EmailSignupForm() {
       state.starting = null;
     };
   }, []);
+
+  // Once the field is enabled again after an error, give focus back, unless the visitor
+  // has moved it somewhere else in the meantime.
+  useEffect(() => {
+    if (status === "loading" || !submitted.current) return;
+    submitted.current = false;
+    if (status !== "error" || document.activeElement !== document.body) return;
+    // This isn't the visitor touching the form, so it mustn't start a new challenge.
+    refocusing.current = true;
+    emailInput.current?.focus({ preventScroll: true });
+    refocusing.current = false;
+  }, [status]);
 
   const startChallenge = (): Promise<string> => {
     const state = challenge.current;
@@ -193,13 +210,15 @@ export function EmailSignupForm() {
     });
   };
 
-  const fail = (text: string) => {
+  const fail = (text: string, aboutAddress = false) => {
+    setAddressRejected(aboutAddress);
     setStatus("error");
     setMessage(text);
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setAddressRejected(false);
 
     // Read the fields from the form itself: input typed before hydration never
     // reached state, but the visitor can see it and expects it to be sent.
@@ -216,14 +235,15 @@ export function EmailSignupForm() {
 
     const trimmedEmail = emailValue.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      fail("Please enter a valid email address.");
+      fail("Please enter a valid email address.", true);
       return;
     }
     if (trimmedEmail.length > 254) {
-      fail("That email address is too long.");
+      fail("That email address is too long.", true);
       return;
     }
 
+    submitted.current = true;
     setStatus("loading");
     setMessage("");
 
@@ -271,7 +291,10 @@ export function EmailSignupForm() {
           result: "error",
           error_class: classifyNewsletterError(response.status),
         });
-        fail(typeof data.error === "string" ? data.error : "Something went wrong. Try again.");
+        fail(
+          typeof data.error === "string" ? data.error : "Something went wrong. Try again.",
+          response.status === 400,
+        );
       }
     } catch {
       resetChallenge();
@@ -293,7 +316,7 @@ export function EmailSignupForm() {
       method="post"
       onSubmit={handleSubmit}
       onFocusCapture={() => {
-        if (SITE_KEY) startChallenge().catch(() => {});
+        if (SITE_KEY && !refocusing.current) startChallenge().catch(() => {});
       }}
       className={styles.signup}
       noValidate
@@ -309,13 +332,18 @@ export function EmailSignupForm() {
           name="email"
           placeholder="your@email.com"
           value={email}
-          onChange={(e) => setEmail(e.target.value.slice(0, 254))}
+          onChange={(e) => {
+            setEmail(e.target.value.slice(0, 254));
+            setAddressRejected(false);
+          }}
           className={styles.signupInput}
           required
           disabled={busy}
           maxLength={254}
           autoComplete="email"
           inputMode="email"
+          aria-invalid={addressRejected || undefined}
+          aria-describedby={addressRejected ? "signup-message" : undefined}
         />
 
         {/* Honeypot field: hidden from people, visible to bots */}
@@ -347,6 +375,7 @@ export function EmailSignupForm() {
       {/* Turnstile renders here; interaction-only keeps it empty unless a challenge is needed */}
       <div ref={container} className={styles.signupChallenge} />
       <p
+        id="signup-message"
         className={styles.signupMsg}
         data-state={status}
         role={status === "error" ? "alert" : "status"}
