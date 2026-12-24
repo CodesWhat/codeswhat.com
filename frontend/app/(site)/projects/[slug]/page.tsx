@@ -6,13 +6,54 @@ import styles from "@/components/catalogue/catalogue.module.css";
 import { Sprite } from "@/components/catalogue/Sprite";
 import { SupportLink } from "@/components/catalogue/SupportLink";
 import { TrackedCtaLink } from "@/components/catalogue/TrackedCtaLink";
+import { type ExcerptPart, excerptParagraph, excerptSteps } from "@/lib/excerpt-markdown";
 import { projectDescription, projectTitle } from "@/lib/project-meta";
 import { projectPageJsonLd, serializeJsonLd } from "@/lib/project-schema";
 import { SCREENSHOTS } from "@/lib/screenshots";
 import { BASE_URL, SITE_CONFIG } from "@/lib/site-config";
-import { SPECIMEN_EXAMPLES } from "@/lib/specimen-examples";
+import { SPECIMEN_EXAMPLES, type SpecimenExample } from "@/lib/specimen-examples";
 import { bySlug, helpFor, SPECIMENS } from "@/lib/specimens";
 import { SYSTEMA } from "@/lib/support";
+
+function Inline({ parts }: { parts: ExcerptPart[] }) {
+  return parts.map((part, i) => {
+    // The parts come from a fixed string, so their order never changes.
+    const key = `${i}-${part.text}`;
+    if (part.type === "bold") return <strong key={key}>{part.text}</strong>;
+    if (part.type === "link")
+      return (
+        <a key={key} href={part.href}>
+          {part.text}
+        </a>
+      );
+    return part.text;
+  });
+}
+
+function Excerpt({ excerpt, format }: Pick<SpecimenExample, "excerpt" | "format">) {
+  if (format === "steps")
+    return (
+      <ol className={`${styles.example} ${styles.exampleSteps}`}>
+        {excerptSteps(excerpt).map((parts, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, in README order
+          <li key={i}>
+            <Inline parts={parts} />
+          </li>
+        ))}
+      </ol>
+    );
+  if (format === "paragraph")
+    return (
+      <p className={styles.example}>
+        <Inline parts={excerptParagraph(excerpt)} />
+      </p>
+    );
+  return (
+    <pre className={styles.example}>
+      <code>{excerpt}</code>
+    </pre>
+  );
+}
 
 export const dynamicParams = false;
 
@@ -216,9 +257,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
               <div>
                 <dt>Specimen in use</dt>
                 <dd>
-                  <pre className={styles.example}>
-                    <code>{example.excerpt}</code>
-                  </pre>
+                  <Excerpt excerpt={example.excerpt} format={example.format} />
                   <p className={styles.exampleSource}>
                     README excerpt · <a href={example.sourceUrl}>Read the full README</a>
                   </p>

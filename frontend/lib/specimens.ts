@@ -92,7 +92,7 @@ const FIELD: Record<string, Field> = {
     summary: "Hold a key to dictate on your Mac. Audio stays on your machine.",
     latin: "Os scribens",
     habitat: "The menu bar of a Mac",
-    diet: "Audio, only while a key is held down",
+    diet: "Audio, only while you're dictating",
     temperament: "Speaks when spoken to.",
     marks: "Red lips, a dark mouth, and a text cursor where you'd expect a tongue.",
     handling: "Local push-to-talk dictation for macOS. Mouth in, text back.",
@@ -146,7 +146,7 @@ const FIELD: Record<string, Field> = {
     temperament: "Won't blink first.",
     marks: "Two red eyes on a yellow tile, pupils wide open. It's been up a while.",
     handling:
-      "A menu bar app that keeps your Mac awake: timed holds, triggers, a CLI for agents, and an opt-in, still experimental closed-lid mode.",
+      "A menu bar app that keeps your Mac awake: timed holds, triggers, a CLI for agents, and an opt-in closed-lid mode.",
     runsOn: "Apple silicon Macs, macOS 26 or later",
     alt: "Pixel art of a yellow tile with two wide red-outlined eyes and small square pupils",
     docs: `${GITHUB_URL}/dilated/tree/main/docs`,

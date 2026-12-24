@@ -352,6 +352,16 @@
 .example code {
   font: inherit;
 }
+.example a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+/* Room for the step numbers inside the panel. */
+.exampleSteps {
+  padding-left: calc(12px + 3ch);
+  list-style: decimal;
+}
 .exampleSource {
   margin: 0;
   font-family: var(--font-cat-mono), monospace;
@@ -1141,7 +1151,7 @@
   gap: 10px;
 }
 .signupInput {
-  flex: 1 1 220px;
+  flex: 1 1 140px;
   min-width: 0;
   min-height: 48px;
   padding: 0 14px;
@@ -1154,6 +1164,13 @@
 }
 .signupInput::placeholder {
   color: var(--muted);
+}
+/* Too narrow for the longer button labels beside the field, so the button always sits
+   under it. Otherwise it would drop there partway through signing up. */
+@media (max-width: 374px) {
+  .signupInput {
+    flex-basis: 100%;
+  }
 }
 .signupInput:disabled,
 .signupRow button:disabled {
