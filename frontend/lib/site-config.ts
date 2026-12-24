@@ -109,7 +109,7 @@ export const PROJECTS: Project[] = [
     description:
       "A Model Context Protocol (MCP) server for the Portkey admin API. Manage configs, keys, guardrails, and analytics from any MCP client.",
     status: "MIT · TypeScript",
-    href: "https://github.com/CodesWhat/portkey-admin-mcp",
+    href: "https://portkey.codeswhat.com",
   },
   {
     slug: "mouthtype",
@@ -122,12 +122,12 @@ export const PROJECTS: Project[] = [
   },
   {
     slug: "idlescreen",
-    name: "Idlescreen",
+    name: "IdleScreen",
     category: "macos-app",
     tagline: "ASCII art screen saver",
     description: "ASCII art screen saver for macOS, with procedural patterns rendered in Metal.",
     status: "MIT · Swift",
-    href: "https://github.com/CodesWhat/idlescreen",
+    href: "https://idlescreen.codeswhat.com",
   },
   {
     slug: "careerrat",

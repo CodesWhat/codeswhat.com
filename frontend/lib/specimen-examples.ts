@@ -1,6 +1,8 @@
-type SpecimenExample = {
+export type SpecimenExample = {
   excerpt: string;
   sourceUrl: string;
+  /** Set where the README wrote prose, so the page renders it. Without it, the excerpt is code. */
+  format?: "steps" | "paragraph";
 };
 
 export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
@@ -18,9 +20,9 @@ export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
   },
   portwing: {
     excerpt:
-      "    read_only: true\n    cap_drop:\n      - ALL\n    security_opt:\n      - no-new-privileges:true",
+      "# Download the hardened compose file and its sockguard policy\ncurl -fsSLO https://raw.githubusercontent.com/CodesWhat/portwing/main/examples/docker-compose.with-sockguard.yml\ncurl -fsSLO https://raw.githubusercontent.com/CodesWhat/portwing/main/examples/sockguard.yaml",
     sourceUrl:
-      "https://github.com/CodesWhat/portwing/blob/c05741299e06c4e7836e0ca2b9b3fa41ba46bb85/README.md#L237-L241",
+      "https://github.com/CodesWhat/portwing/blob/a4707a79138f3842c2a73186e0608ca9ccda9a77/README.md#L112-L114",
   },
   "portkey-admin-mcp": {
     excerpt:
@@ -29,12 +31,14 @@ export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
       "https://github.com/CodesWhat/portkey-admin-mcp/blob/a714ec4e2286fe38421d05e51c4af40220051ef7/README.md#L118-L120",
   },
   mouthtype: {
+    format: "steps",
     excerpt:
       "1. Download the signed, notarized DMG from [mouthtype.app/download](https://mouthtype.app/download).\n2. Open the DMG, drag Mouthtype to Applications and open it.\n3. Grant Microphone and Accessibility access when prompted. The speech model and a small speech detector download on first launch.\n4. Click an ordinary text field, hold **Fn**, speak, then release.",
     sourceUrl:
       "https://github.com/CodesWhat/mouthtype/blob/1e95280f981ae8228256069868d9bd25ca462240/README.md#L93-L96",
   },
   idlescreen: {
+    format: "paragraph",
     excerpt:
       "Open IdleScreen and click **Finish Mac Setup** in the gallery. In **General**,\nclick **Finish Mac Setup** again to open the guided setup. Click\n**Register IdleScreen**, then **Open Screen Saver settings** and select\nIdleScreen in System Settings under Wallpaper and Screen Saver. Camera setup is optional.\nGatekeeper and System Integrity Protection stay enabled.",
     sourceUrl:
@@ -47,6 +51,7 @@ export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
       "https://github.com/CodesWhat/careerrat/blob/76c8ee88dcb9a5ac27ea453a374411d37aab8306/README.md#L517-L520",
   },
   dilated: {
+    format: "steps",
     excerpt:
       "1. Download the signed, notarized DMG from [dilated.app](https://dilated.app/download/file).\n2. Open the DMG, drag Dilated to Applications and open it.\n3. Click Dilated in the menu bar, open **Keep awake for** and select a duration.",
     sourceUrl:

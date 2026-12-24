@@ -16,7 +16,7 @@ export const SCREENSHOTS: Partial<Record<string, Screenshot>> = {
   },
   idlescreen: {
     height: 1000,
-    alt: "The idlescreen screen saver, with green text characters swirling on black",
+    alt: "The IdleScreen screen saver, with green text characters swirling on black",
   },
   careerrat: {
     height: 1031,

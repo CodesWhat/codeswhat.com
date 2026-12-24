@@ -499,6 +499,53 @@ test("catalogue link targets and mono labels remain readable on desktop and mobi
   }
 });
 
+// A README written as prose is rendered, so compare it with the Markdown syntax taken out.
+async function assertRenderedMarkdown(row, slug, format, excerpt) {
+  const plain = (markdown) => markdown.replaceAll("**", "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  assert.equal(await row.locator("pre").count(), 0, `${slug}: prose isn't shown as code`);
+  const body = row.locator("dd > :first-child");
+  if (format === "steps") {
+    assert.equal(await body.evaluate((el) => el.tagName), "OL", slug);
+    const items = await body.locator("> li").allTextContents();
+    assert.equal(items.length, excerpt.match(/^\d+\. /gm).length, `${slug}: step count`);
+    assert.deepEqual(
+      items,
+      excerpt.split("\n").map((line) => plain(line.replace(/^\d+\. /, ""))),
+      slug,
+    );
+    const marker = await body.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { type: style.listStyleType, inset: Number.parseFloat(style.paddingLeft) };
+    });
+    assert.equal(marker.type, "decimal", `${slug}: numbered`);
+    assert.ok(marker.inset >= 24, `${slug}: the numbers sit inside the panel`);
+  } else {
+    assert.equal(await body.evaluate((el) => el.tagName), "P", slug);
+    assert.equal(await body.textContent(), plain(excerpt).replaceAll("\n", " "), slug);
+  }
+  // innerText, because the claim is about what a visitor sees.
+  // biome-ignore lint/performance/useDomNodeTextContent: visible text
+  assert.doesNotMatch(await row.locator("dd").innerText(), /\*\*|\]\(/, `${slug}: no raw Markdown`);
+  assert.deepEqual(
+    await body.locator("strong").allTextContents(),
+    [...excerpt.matchAll(/\*\*([^*]+)\*\*/g)].map((match) => match[1]),
+    `${slug}: bold`,
+  );
+  const links = await body.locator("a").evaluateAll((anchors) =>
+    anchors.map((a) => ({
+      text: a.textContent,
+      href: a.getAttribute("href"),
+      height: a.getBoundingClientRect().height,
+    })),
+  );
+  assert.deepEqual(
+    links.map(({ text, href }) => [text, href]),
+    [...excerpt.matchAll(/\[([^\]]+)\]\((https:[^)]+)\)/g)].map(([, text, href]) => [text, href]),
+    `${slug}: links`,
+  );
+  for (const { height } of links) assert.ok(height >= 24, `${slug}: link target height`);
+}
+
 test("field notes show attributed README excerpts and leave unsourced examples absent", {
   timeout: 30_000,
 }, async (t) => {
@@ -507,30 +554,38 @@ test("field notes show attributed README excerpts and leave unsourced examples a
   const examples = [
     ["sockguard", "rules:"],
     ["drydock", "    environment:"],
-    ["portwing", "    read_only: true"],
+    ["portwing", "# Download the hardened compose file and its sockguard policy"],
     ["portkey-admin-mcp", "PORTKEY_API_KEY=your_key \\"],
     [
       "mouthtype",
       "1. Download the signed, notarized DMG from [mouthtype.app/download](https://mouthtype.app/download).",
+      "steps",
     ],
     [
       "idlescreen",
       "Open IdleScreen and click **Finish Mac Setup** in the gallery. In **General**,",
+      "paragraph",
     ],
     ["careerrat", "careerrat next          # show the next useful agent-led workflow"],
     [
       "dilated",
       "1. Download the signed, notarized DMG from [dilated.app](https://dilated.app/download/file).",
+      "steps",
     ],
   ];
-  for (const [slug, firstLine] of examples) {
+  for (const [slug, firstLine, format = "code"] of examples) {
     await page.goto(`${baseUrl}/projects/${slug}`, { waitUntil: "networkidle" });
     const row = page.locator("dl > div").filter({ hasText: "Specimen in use" });
     assert.equal(await row.count(), 1, `${slug}: an example belongs in the field notes`);
-    const excerpt = await row.locator("pre code").textContent();
+    const { excerpt } = SPECIMEN_EXAMPLES[slug];
     const lines = excerpt.split("\n");
     assert.equal(lines[0], firstLine, slug);
-    assert.equal(excerpt, SPECIMEN_EXAMPLES[slug].excerpt, `${slug}: complete rendered excerpt`);
+    if (format === "code") {
+      const rendered = await row.locator("pre code").textContent();
+      assert.equal(rendered, excerpt, `${slug}: complete rendered excerpt`);
+    } else {
+      await assertRenderedMarkdown(row, slug, format, excerpt);
+    }
     assert.ok(lines.length >= 3 && lines.length <= 6, `${slug}: a short excerpt`);
     const source = row.getByRole("link", { name: "Read the full README" });
     const sourceUrl = await source.getAttribute("href");
@@ -1400,6 +1455,145 @@ test("a stalled Turnstile script times out instead of leaving the form disabled"
   assert.equal(await page.getByRole("button", { name: "Notify me" }).isEnabled(), true);
   assert.equal(await page.locator("script[src*='challenges.cloudflare.com']").count(), 0);
   assert.equal(requests.length, 1);
+});
+
+// Submits with Enter, so focus is on the field when the form disables it.
+async function submitByKeyboard(page, email = "reader@example.com") {
+  const field = await signupField(page);
+  await page.getByRole("button", { name: "Notify me" }).and(page.locator(":enabled")).waitFor();
+  await field.fill(email);
+  await field.press("Enter");
+  return field;
+}
+
+const emailHasFocus = (page) =>
+  page.waitForFunction(() => document.activeElement?.id === "signup-email", undefined, {
+    timeout: 5_000,
+  });
+
+const marking = async (field) => ({
+  invalid: await field.getAttribute("aria-invalid"),
+  describedby: await field.getAttribute("aria-describedby"),
+});
+const UNMARKED = { invalid: null, describedby: null };
+
+test("a service error gives focus back to the email field and doesn't mark it", {
+  timeout: 30_000,
+}, async (t) => {
+  for (const [name, fail, text] of [
+    [
+      "503",
+      (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "Signup is unavailable right now." }),
+        }),
+      "Signup is unavailable",
+    ],
+    ["network", (route) => route.abort("failed"), "Network error"],
+  ]) {
+    const { page } = await turnstilePage(t, "pass");
+    await page.route("**/api/subscribe", fail);
+    await page.goto(baseUrl, { waitUntil: "networkidle" });
+    const field = await submitByKeyboard(page);
+    await page.getByRole("alert").filter({ hasText: text }).waitFor({ timeout: 5_000 });
+    await emailHasFocus(page);
+    assert.deepEqual(await marking(field), UNMARKED, name);
+    // The same again with the button. Firefox keeps focus on it while it's disabled, so
+    // nothing is lost there. Elsewhere focus drops and goes back to the field.
+    const button = page.getByRole("button", { name: "Notify me" });
+    await button.click();
+    await page.getByRole("alert").filter({ hasText: text }).waitFor({ timeout: 5_000 });
+    if (engineName === "firefox") {
+      assert.equal(await button.evaluate((el) => el === document.activeElement), true, name);
+    } else {
+      await emailHasFocus(page);
+    }
+  }
+});
+
+test("a timed out signup gives focus back to the email field", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "pass");
+  await page.route("**/api/subscribe", () => new Promise(() => {}));
+  await page.clock.install();
+  await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  const posted = page.waitForRequest("**/api/subscribe", { timeout: 5_000 });
+  const field = await submitByKeyboard(page);
+  await posted;
+  await page.clock.fastForward(16_000);
+  await page.getByRole("alert").filter({ hasText: "That took too long" }).waitFor({
+    timeout: 5_000,
+  });
+  await emailHasFocus(page);
+  assert.deepEqual(await marking(field), UNMARKED);
+});
+
+test("giving focus back after a failed human check doesn't fetch Turnstile again", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page, requests } = await turnstilePage(t, "blocked");
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  const field = await submitByKeyboard(page);
+  await page.getByRole("alert").filter({ hasText: "human check" }).waitFor({ timeout: 5_000 });
+  await emailHasFocus(page);
+  assert.deepEqual(await marking(field), UNMARKED);
+  const fetched = requests.length;
+  await page.waitForTimeout(500);
+  assert.equal(requests.length, fetched, "the refocus started no new load");
+  // The visitor's own focus still does.
+  const again = page.waitForRequest(`${TURNSTILE_SCRIPT_URL}**`, { timeout: 5_000 });
+  await field.blur();
+  await field.focus();
+  await again;
+});
+
+test("an error doesn't take focus from where the visitor moved it", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "withhold");
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await submitByKeyboard(page);
+  await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => window.__turnstile?.options.length === 1);
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  const elsewhere = page.locator("footer a[href^='mailto:']");
+  await elsewhere.focus();
+  await page.evaluate(() => window.__turnstile.options[0]["error-callback"]());
+  await page.getByRole("alert").filter({ hasText: "human check" }).waitFor({ timeout: 5_000 });
+  await page.getByRole("button", { name: "Notify me" }).and(page.locator(":enabled")).waitFor();
+  assert.equal(await elsewhere.evaluate((el) => el === document.activeElement), true);
+});
+
+test("a rejected address is marked invalid and described until it's edited", {
+  timeout: 20_000,
+}, async (t) => {
+  const { page } = await turnstilePage(t, "pass");
+  await page.route("**/api/subscribe", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "Please use a permanent email address" }),
+    }),
+  );
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  // One the form rejects itself, then one the server rejects.
+  for (const [email, text] of [
+    ["a@b", "valid email address"],
+    ["reader@example.com", "permanent email address"],
+  ]) {
+    const field = await submitByKeyboard(page, email);
+    await page.getByRole("alert").filter({ hasText: text }).waitFor({ timeout: 5_000 });
+    const { invalid, describedby } = await marking(field);
+    assert.equal(invalid, "true", email);
+    assert.match(await page.locator(`[id="${describedby}"]`).textContent(), new RegExp(text));
+    await emailHasFocus(page);
+    await field.press("End");
+    await field.press("x");
+    assert.deepEqual(await marking(field), UNMARKED, `${email}: cleared by an edit`);
+  }
 });
 
 const UNMOUNT_MARKER = "test: unmount the signup form";

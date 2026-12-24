@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
 import { SCREENSHOTS } from "../lib/screenshots.ts";
 import { SPECIMEN_EXAMPLES } from "../lib/specimen-examples.ts";
+import { SPECIMENS } from "../lib/specimens.ts";
 import { companies, people } from "../lib/supporters.ts";
 import { THEME_INIT_SCRIPT } from "../lib/theme-init-script.ts";
 
@@ -77,6 +78,12 @@ test("a numbered project example starts at step 1 and skips none", () => {
     );
   }
   assert.match(SPECIMEN_EXAMPLES.idlescreen?.excerpt ?? "", /Register IdleScreen/);
+});
+
+test("no project's site is its repository", () => {
+  for (const { slug, site, repo } of SPECIMENS) {
+    if (site && repo) assert.notEqual(site.replace(/\/$/, ""), repo, slug);
+  }
 });
 
 // Reads the size from a WebP header: VP8X (extended), VP8L (lossless) or VP8 (lossy).
