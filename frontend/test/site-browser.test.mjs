@@ -1494,22 +1494,31 @@ test("a service error gives focus back to the email field and doesn't mark it", 
     ["network", (route) => route.abort("failed"), "Network error"],
   ]) {
     const { page } = await turnstilePage(t, "pass");
-    await page.route("**/api/subscribe", fail);
+    let held = Promise.resolve();
+    await page.route("**/api/subscribe", async (route) => {
+      await held;
+      await fail(route);
+    });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
     const field = await submitByKeyboard(page);
     await page.getByRole("alert").filter({ hasText: text }).waitFor({ timeout: 5_000 });
     await emailHasFocus(page);
     assert.deepEqual(await marking(field), UNMARKED, name);
-    // The same again with the button. Firefox keeps focus on it while it's disabled, so
-    // nothing is lost there. Elsewhere focus drops and goes back to the field.
-    const button = page.getByRole("button", { name: "Notify me" });
-    await button.click();
+    // The same again with the button. A disabled button only loses focus at the next
+    // rendering update, so hold the reply until it has.
+    let release;
+    held = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.getByRole("button", { name: "Notify me" }).click();
+    await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
+    await page.waitForFunction(() => document.activeElement === document.body, undefined, {
+      timeout: 5_000,
+    });
+    release();
     await page.getByRole("alert").filter({ hasText: text }).waitFor({ timeout: 5_000 });
-    if (engineName === "firefox") {
-      assert.equal(await button.evaluate((el) => el === document.activeElement), true, name);
-    } else {
-      await emailHasFocus(page);
-    }
+    await emailHasFocus(page);
+    assert.deepEqual(await marking(field), UNMARKED, name);
   }
 });
 
