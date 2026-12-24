@@ -30,15 +30,15 @@ export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
   },
   mouthtype: {
     excerpt:
-      "2. Open the DMG, drag Mouthtype to Applications and open it.\n3. Grant Microphone and Accessibility access when prompted. The speech model and a small speech detector download on first launch.\n4. Click an ordinary text field, hold **Fn**, speak, then release.",
+      "1. Download the signed, notarized DMG from [mouthtype.app/download](https://mouthtype.app/download).\n2. Open the DMG, drag Mouthtype to Applications and open it.\n3. Grant Microphone and Accessibility access when prompted. The speech model and a small speech detector download on first launch.\n4. Click an ordinary text field, hold **Fn**, speak, then release.",
     sourceUrl:
-      "https://github.com/CodesWhat/mouthtype/blob/ee7bff78154de72115ac4516b25de23dd6bdc4c2/README.md#L90-L92",
+      "https://github.com/CodesWhat/mouthtype/blob/1e95280f981ae8228256069868d9bd25ca462240/README.md#L93-L96",
   },
   idlescreen: {
     excerpt:
-      "Open idlescreen once, then select it in System Settings under Wallpaper and\nScreen Saver. Camera access is requested only when you explicitly choose a\ncamera effect. Gatekeeper and System Integrity Protection stay enabled.",
+      "Open IdleScreen and click **Finish Mac Setup** in the gallery. In **General**,\nclick **Finish Mac Setup** again to open the guided setup. Click\n**Register IdleScreen**, then **Open Screen Saver settings** and select\nIdleScreen in System Settings under Wallpaper and Screen Saver. Camera setup is optional.\nGatekeeper and System Integrity Protection stay enabled.",
     sourceUrl:
-      "https://github.com/CodesWhat/idlescreen/blob/1d357b8211279b7f07c79dca15fab28ac6f185bb/README.md#L58-L60",
+      "https://github.com/CodesWhat/idlescreen/blob/b1e0638898222e01577cd6e2adc80455258d8049/README.md#L65-L69",
   },
   careerrat: {
     excerpt:
@@ -48,8 +48,8 @@ export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
   },
   dilated: {
     excerpt:
-      "2. Open the DMG, drag Dilated to Applications and open it.\n3. Pick **Keep awake for** from the menu bar item.\n\nPrefer Homebrew? `brew install --cask codeswhat/tap/dilated` installs the same build.",
+      "1. Download the signed, notarized DMG from [dilated.app](https://dilated.app/download/file).\n2. Open the DMG, drag Dilated to Applications and open it.\n3. Click Dilated in the menu bar, open **Keep awake for** and select a duration.",
     sourceUrl:
-      "https://github.com/CodesWhat/dilated/blob/6673e3f1af24b6cc80e46303f886075d28b1ace9/README.md#L64-L67",
+      "https://github.com/CodesWhat/dilated/blob/57de10a7c81df9935d17c9b1d56d91d9edeab06f/README.md#L59-L61",
   },
 };

@@ -65,6 +65,20 @@ test("every project example belongs to a project page and links to a pinned sour
   }
 });
 
+test("a numbered project example starts at step 1 and skips none", () => {
+  for (const [slug, example] of Object.entries(SPECIMEN_EXAMPLES)) {
+    const lines = example?.excerpt.split("\n") ?? [];
+    if (!/^\d+\. /.test(lines[0] ?? "")) continue;
+    const steps = lines.flatMap((line) => line.match(/^(\d+)\. /)?.[1] ?? []).map(Number);
+    assert.deepEqual(
+      steps,
+      steps.map((_, index) => index + 1),
+      slug,
+    );
+  }
+  assert.match(SPECIMEN_EXAMPLES.idlescreen?.excerpt ?? "", /Register IdleScreen/);
+});
+
 // Reads the size from a WebP header: VP8X (extended), VP8L (lossless) or VP8 (lossy).
 function webpSize(path: string) {
   const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));

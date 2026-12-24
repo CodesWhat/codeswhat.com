@@ -509,10 +509,19 @@ test("field notes show attributed README excerpts and leave unsourced examples a
     ["drydock", "    environment:"],
     ["portwing", "    read_only: true"],
     ["portkey-admin-mcp", "PORTKEY_API_KEY=your_key \\"],
-    ["mouthtype", "2. Open the DMG, drag Mouthtype to Applications and open it."],
-    ["idlescreen", "Open idlescreen once, then select it in System Settings under Wallpaper and"],
+    [
+      "mouthtype",
+      "1. Download the signed, notarized DMG from [mouthtype.app/download](https://mouthtype.app/download).",
+    ],
+    [
+      "idlescreen",
+      "Open IdleScreen and click **Finish Mac Setup** in the gallery. In **General**,",
+    ],
     ["careerrat", "careerrat next          # show the next useful agent-led workflow"],
-    ["dilated", "2. Open the DMG, drag Dilated to Applications and open it."],
+    [
+      "dilated",
+      "1. Download the signed, notarized DMG from [dilated.app](https://dilated.app/download/file).",
+    ],
   ];
   for (const [slug, firstLine] of examples) {
     await page.goto(`${baseUrl}/projects/${slug}`, { waitUntil: "networkidle" });
