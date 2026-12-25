@@ -47,6 +47,8 @@ export const UTM_SOURCES = [
   "hackernews",
   "newsletter",
   "producthunt",
+  // Marks our own checks of the site so reports can leave them out.
+  "codeswhat-test",
 ] as const;
 export const UTM_MEDIUMS = ["social", "email", "referral", "community"] as const;
 export const UTM_CAMPAIGNS = ["launch", "launch-2026"] as const;

@@ -2367,6 +2367,35 @@ test("PostHog sends a sanitized pageview with no query string or raw URL", {
     () => requests.some((request) => request.pathname.endsWith("/web-vitals.js")),
     "the web-vitals extension to load",
   );
+
+  // Our own checks of the site carry a label that reports filter out.
+  const check = await posthogPage(t);
+  await check.page.goto(`${baseUrl}/?utm_source=codeswhat-test`, { waitUntil: "networkidle" });
+  const clickGithub = () =>
+    check.page.evaluate(() => {
+      const github = document.querySelector('header a[href^="https://github.com/"]');
+      github.addEventListener("click", (event) => event.preventDefault(), { once: true });
+      github.click();
+    });
+  await clickGithub();
+  const href = await check.page.locator('main a[href^="/projects/"]').first().getAttribute("href");
+  await check.page.locator(`main a[href="${href}"]`).first().click();
+  await check.page.waitForURL(`${baseUrl}${href}`);
+  await clickGithub();
+  const labelled = () =>
+    check.events
+      .filter(({ event }) => event === "$pageview" || event === "cta activated")
+      .map(({ event, properties }) => `${event} ${properties.path} ${properties.utm_source}`);
+  await waitUntil(() => labelled().length >= 4, "the labelled events");
+  assert.deepEqual(
+    labelled().sort(),
+    [
+      "$pageview / codeswhat-test",
+      "cta activated / codeswhat-test",
+      `$pageview ${href} codeswhat-test`,
+      `cta activated ${href} codeswhat-test`,
+    ].sort(),
+  );
 });
 
 test("a visitor who moves on before PostHog loads keeps their campaign and the right pages", {

@@ -41,7 +41,8 @@ surface `marketing` and schema version 1. Use `path` for the homepage,
 project page. It says nothing about delivery or installation.
 
 The local browser tests intercept analytics requests and use a fixture project.
-Exclude preview hosts and any labeled verification events from production counts.
+When you check the live site, add `?utm_source=codeswhat-test` to the address.
+Leave that source and preview hosts out of production counts.
 After a deployment, check that a fresh pageview reaches the shared project with
 matching `path` and `$pathname` and a canonical `$current_url` without a query
 or fragment.
