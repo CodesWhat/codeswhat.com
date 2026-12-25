@@ -868,6 +868,25 @@ test("UTM labels pass only through the bounded vocabulary", () => {
   }
 });
 
+test("the label for our own checks survives on page views and clicks", () => {
+  for (const [event, extra] of [
+    ["$pageview", {}],
+    ["cta activated", { cta_id: "github_org", placement: "header" }],
+  ] as const) {
+    const source = (utm_source: string) => {
+      const result = sanitizeEvent({ event, properties: { ...ENVELOPE, ...extra, utm_source } });
+      assert.ok(result);
+      return result.properties.utm_source;
+    };
+    for (const label of ["codeswhat-test", "CodesWhat-Test", "CODESWHAT-TEST"]) {
+      assert.equal(source(label), "codeswhat-test", `${event} ${label}`);
+    }
+    for (const near of ["codeswhat-test2", "codeswhat", "test"]) {
+      assert.equal(source(near), undefined, `${event} ${near}`);
+    }
+  }
+});
+
 test("the public PostHog pipeline stops events rejected by before_send", (t) => {
   const capture = createSdkCapture(t);
   assert.equal(capture({ event: "private fixture", properties: ENVELOPE }), undefined);

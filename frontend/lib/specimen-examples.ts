@@ -1,6 +1,8 @@
 export type SpecimenExample = {
   excerpt: string;
   sourceUrl: string;
+  /** The README's install command, shown as code above the excerpt. */
+  install?: string;
   /** Set where the README wrote prose, so the page renders it. Without it, the excerpt is code. */
   format?: "steps" | "paragraph";
 };
@@ -38,11 +40,12 @@ export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
       "https://github.com/CodesWhat/mouthtype/blob/1e95280f981ae8228256069868d9bd25ca462240/README.md#L93-L96",
   },
   idlescreen: {
+    install: "brew install --cask codeswhat/tap/idlescreen",
     format: "paragraph",
     excerpt:
       "Open IdleScreen and click **Finish Mac Setup** in the gallery. In **General**,\nclick **Finish Mac Setup** again to open the guided setup. Click\n**Register IdleScreen**, then **Open Screen Saver settings** and select\nIdleScreen in System Settings under Wallpaper and Screen Saver. Camera setup is optional.\nGatekeeper and System Integrity Protection stay enabled.",
     sourceUrl:
-      "https://github.com/CodesWhat/idlescreen/blob/b1e0638898222e01577cd6e2adc80455258d8049/README.md#L65-L69",
+      "https://github.com/CodesWhat/idlescreen/blob/b1e0638898222e01577cd6e2adc80455258d8049/README.md#L62-L69",
   },
   careerrat: {
     excerpt:

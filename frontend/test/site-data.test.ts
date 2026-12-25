@@ -66,6 +66,18 @@ test("every project example belongs to a project page and links to a pinned sour
   }
 });
 
+test("a project example's install command is one line, as its README gives it", () => {
+  for (const [slug, example] of Object.entries(SPECIMEN_EXAMPLES)) {
+    if (example?.install === undefined) continue;
+    assert.ok(example.install.trim(), slug);
+    assert.doesNotMatch(example.install, /[\r\n]/, slug);
+  }
+  assert.equal(
+    SPECIMEN_EXAMPLES.idlescreen?.install,
+    "brew install --cask codeswhat/tap/idlescreen",
+  );
+});
+
 test("a numbered project example starts at step 1 and skips none", () => {
   for (const [slug, example] of Object.entries(SPECIMEN_EXAMPLES)) {
     const lines = example?.excerpt.split("\n") ?? [];

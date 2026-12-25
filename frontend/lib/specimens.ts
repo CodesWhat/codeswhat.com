@@ -110,7 +110,7 @@ const FIELD: Record<string, Field> = {
     marks:
       "A silver CRT with glowing green hills fading into orange and blue. Do not adjust your set.",
     handling: "An ASCII art screen saver for macOS, rendered in Metal. Leave the room.",
-    runsOn: "Apple silicon Macs, macOS 26 or later",
+    runsOn: "Apple silicon Macs, macOS 26",
     alt: "Pixel art of a silver CRT monitor with a glowing green, orange and blue wireframe landscape",
     repo: `${GITHUB_URL}/idlescreen`,
   },
