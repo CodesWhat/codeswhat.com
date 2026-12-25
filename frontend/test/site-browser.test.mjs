@@ -6,6 +6,8 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { chromium, firefox, webkit } from "playwright-core";
+import sharp from "sharp";
+import { spritePath, spriteWidths } from "../components/catalogue/sprite-paths.ts";
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
 import { SCREENSHOTS } from "../lib/screenshots.ts";
 import { SPECIMEN_EXAMPLES } from "../lib/specimen-examples.ts";
@@ -19,6 +21,9 @@ const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
 const TURNSTILE_TEST_SECRET = "1x0000000000000000000000000000000AA";
 const TURNSTILE_DUMMY_RESPONSE = "XXXX.DUMMY.TOKEN.XXXX";
 const ENGINES = { chromium, firefox, webkit };
+// Image bytes on a 390px phone at 3x, about a quarter above what each page measured.
+const HOME_BUDGET = 333_000;
+const PROJECT_BUDGET = 326_000;
 const engineName = process.env.BROWSER_ENGINE || "chromium";
 if (!Object.hasOwn(ENGINES, engineName)) {
   throw new Error(`Unknown BROWSER_ENGINE "${engineName}"; expected chromium, firefox or webkit`);
@@ -145,9 +150,10 @@ after(async () => {
 // rate-limit bucket (5 a minute per client). Tests that need a specific address
 // override the header on their own route.
 let nextClient = 0;
-async function localPage(t) {
+async function localPage(t, options = {}) {
   const client = nextClient++;
   const context = await browser.newContext({
+    ...options,
     extraHTTPHeaders: {
       "x-forwarded-for": `198.18.${Math.floor(client / 250)}.${(client % 250) + 1}`,
     },
@@ -354,27 +360,150 @@ test("pages opened before the WebP migration can still fetch their PNGs", async 
   }
 });
 
-test("catalogue and project pages reuse full-resolution artwork at every size", async (t) => {
-  const page = await localPage(t);
-  await page.goto(baseUrl);
-  async function check(slug, count) {
-    const bytes = readFileSync(new URL(`../public/sprites/${slug}.webp`, import.meta.url));
-    const version = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
-    const images = page.locator(`img[src="/sprites/${slug}.webp?v=${version}"]`);
-    assert.equal(await images.count(), count, slug);
-    for (const image of await images.all()) {
-      const dimensions = await image.evaluate(async (img) => {
-        await img.decode();
-        return [img.naturalWidth, img.naturalHeight, getComputedStyle(img).imageRendering];
+const spriteFile = (name) => readFileSync(new URL(`../public/sprites/${name}`, import.meta.url));
+
+function spriteUrls(slug) {
+  const src = spritePath(slug, spriteFile(`${slug}.webp`));
+  const copies = spriteWidths(slug).map((width) => ({
+    width,
+    url: spritePath(slug, spriteFile(`${slug}-${width}.webp`), width),
+  }));
+  return { src, candidates: [...copies, { width: 1254, url: src }] };
+}
+
+// Lazy images only fetch once they're near the screen. Returns what the browser chose.
+async function shownSprite(image) {
+  await image.scrollIntoViewIfNeeded();
+  const handle = await image.elementHandle();
+  await image
+    .page()
+    .waitForFunction((img) => img.complete && img.naturalWidth > 0, handle, { timeout: 5_000 });
+  return image.evaluate(async (img) => {
+    await img.decode();
+    const chosen = new URL(img.currentSrc);
+    return {
+      url: chosen.pathname + chosen.search,
+      // Layout width: the tilted cards widen the bounding box.
+      shown: img.offsetWidth,
+      rendering: getComputedStyle(img).imageRendering,
+    };
+  });
+}
+
+test("every sprite copy is served, square and versioned by its own bytes", async () => {
+  for (const slug of ["coin", ...PROJECT_SLUGS]) {
+    for (const { width, url } of spriteUrls(slug).candidates) {
+      const response = await fetch(`${baseUrl}${url}`, {
+        signal: AbortSignal.timeout(5000),
+        redirect: "error",
       });
-      assert.deepEqual(dimensions, [1254, 1254, "auto"], slug);
+      assert.equal(response.status, 200, url);
+      assert.equal(response.headers.get("content-type"), "image/webp", url);
+      const body = Buffer.from(await response.arrayBuffer());
+      assert.deepEqual(body, spriteFile(url.slice("/sprites/".length).split("?")[0]), url);
+      const { width: actual, height } = await sharp(body).metadata();
+      assert.deepEqual([actual, height], [width, width], url);
     }
   }
-  await check("coin", 1);
-  for (const slug of PROJECT_SLUGS) await check(slug, 2);
+});
+
+test("catalogue and project pages offer sized copies beside the full-resolution artwork", {
+  timeout: 60_000,
+}, async (t) => {
+  const page = await localPage(t);
+  await page.goto(baseUrl);
+  // `loading` lists one entry per place the sprite appears, in page order.
+  async function check(slug, loading) {
+    const { src, candidates } = spriteUrls(slug);
+    const images = page.locator(`img[src="${src}"]`);
+    assert.equal(await images.count(), loading.length, slug);
+    for (const [i, image] of (await images.all()).entries()) {
+      const { srcset, sizes, width, ...attributes } = await image.evaluate((img) => ({
+        srcset: img.getAttribute("srcset"),
+        sizes: img.getAttribute("sizes"),
+        width: Number(img.getAttribute("width")),
+        loading: img.getAttribute("loading"),
+        priority: img.getAttribute("fetchpriority"),
+      }));
+      assert.equal(sizes, `${width}px`, slug);
+      const offered = candidates.filter((c) => c.width >= width * 2);
+      assert.equal(srcset, offered.map((c) => `${c.url} ${c.width}w`).join(", "), slug);
+      const expected = loading[i];
+      assert.equal(attributes.loading, expected === "lazy" ? "lazy" : null, `${slug} ${i}`);
+      assert.equal(attributes.priority, expected === "high" ? "high" : null, `${slug} ${i}`);
+      const { url, rendering } = await shownSprite(image);
+      assert.ok(
+        offered.some((c) => c.url === url),
+        `${slug}: ${url}`,
+      );
+      assert.equal(rendering, "auto", slug);
+    }
+  }
+  await check("coin", ["eager"]);
+  for (const slug of PROJECT_SLUGS) await check(slug, ["eager", "lazy"]);
   for (const slug of PROJECT_SLUGS) {
     await page.goto(new URL(`/projects/${slug}`, baseUrl).href);
-    await check(slug, 1);
+    await check(slug, ["high"]);
+  }
+});
+
+test("the browser picks a sprite with at least one image pixel per screen pixel", {
+  timeout: 120_000,
+}, async (t) => {
+  const widths = new Map(
+    ["coin", ...PROJECT_SLUGS].flatMap((slug) =>
+      spriteUrls(slug).candidates.map((c) => [c.url, c.width]),
+    ),
+  );
+  const paths = ["/", ...PROJECT_SLUGS.map((slug) => `/projects/${slug}`)];
+  for (const deviceScaleFactor of [1, 2, 3]) {
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      // A fresh context each time, so a larger copy from another size isn't reused.
+      const page = await localPage(t, { deviceScaleFactor, viewport });
+      for (const path of viewport.width === 390 ? paths.slice(0, 2) : paths) {
+        await page.goto(`${baseUrl}${path}`);
+        const images = await page.locator('img[src^="/sprites/"]').all();
+        assert.equal(images.length, path === "/" ? 21 : 2, path);
+        for (const image of images) {
+          const { url, shown } = await shownSprite(image);
+          assert.ok(
+            widths.get(url) >= Math.floor(shown * deviceScaleFactor),
+            `${path} at ${deviceScaleFactor}x: ${url} is too small for ${shown}px`,
+          );
+        }
+      }
+    }
+  }
+});
+
+// Chromium only: each engine starts lazy images at its own distance from the screen,
+// so one byte budget can't hold for all three.
+test("a phone's first load stays inside its image budget", {
+  timeout: 30_000,
+  skip: engineName !== "chromium" && "lazy-load distances differ by engine",
+}, async (t) => {
+  for (const [path, budget] of [
+    ["/", HOME_BUDGET],
+    ["/projects/drydock", PROJECT_BUDGET],
+  ]) {
+    const page = await localPage(t, {
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 3,
+      isMobile: true,
+      hasTouch: true,
+    });
+    const images = [];
+    page.on("requestfinished", (request) => {
+      if (request.resourceType() === "image") images.push(request.sizes());
+    });
+    await page.goto(`${baseUrl}${path}`, { waitUntil: "networkidle" });
+    const bytes = (await Promise.all(images)).reduce((sum, s) => sum + s.responseBodySize, 0);
+    t.diagnostic(`${path}: ${images.length} images, ${bytes} bytes`);
+    assert.ok(bytes > 0, `${path}: no images measured`);
+    assert.ok(bytes <= budget, `${path}: ${bytes} image bytes, budget ${budget}`);
   }
 });
 

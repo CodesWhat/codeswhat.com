@@ -115,7 +115,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
 
         <section className={styles.detailHero} aria-labelledby="spec-title">
           <div className={styles.portraitBig}>
-            <Sprite slug={s.slug} size={320} label={s.alt} />
+            <Sprite slug={s.slug} size={320} label={s.alt} priority="high" />
           </div>
           <div>
             <p className={styles.eyebrow}>

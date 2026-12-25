@@ -19,7 +19,7 @@
     "check:all": "biome check . && npm run type-check",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "test:support": "node --experimental-strip-types --test test/support.test.ts test/metadata.test.ts test/sitemap.test.ts test/routes.test.ts test/site-data.test.ts test/csp-adapter.test.mjs test/csp-adapter.property.test.mjs test/support.property.test.ts test/metadata.property.test.ts test/theme.property.test.ts test/security-txt.property.test.ts test/sprite-paths.property.test.ts test/excerpt-markdown.test.ts",
+    "test:support": "node --experimental-strip-types --test test/support.test.ts test/metadata.test.ts test/sitemap.test.ts test/routes.test.ts test/site-data.test.ts test/csp-adapter.test.mjs test/csp-adapter.property.test.mjs test/support.property.test.ts test/metadata.property.test.ts test/theme.property.test.ts test/security-txt.property.test.ts test/sprite-paths.property.test.ts test/excerpt-markdown.test.ts test/sprite-variants.test.mjs",
     "test:subscribe": "node --experimental-strip-types --import ./test/resolve-next-server.mjs --test test/subscribe-turnstile.test.ts test/subscribe.property.test.ts",
     "test:scene": "node --experimental-strip-types --test test/scene.test.mjs test/mylar-pixels.test.ts",
     "test:posthog": "node --experimental-strip-types --test test/posthog.test.ts test/analytics.test.ts test/analytics.property.test.ts test/posthog-source.test.mjs test/posthog-instrumentation.test.mjs test/posthog-privacy.property.test.ts",
@@ -32,6 +32,7 @@
     "test:browser:coverage": "node -e \"fs.rmSync('coverage/client',{recursive:true,force:true})\" && CLIENT_COVERAGE_DIR=coverage/client BROWSER_ENGINE=chromium node --import ./scripts/client-coverage-hook.mjs --test --test-isolation=none test/site-browser.test.mjs && CLIENT_COVERAGE_DIR=coverage/client node scripts/client-coverage-report.mjs",
     "audit:links": "node scripts/audit-links.mjs",
     "og": "node scripts/generate-og.mjs",
+    "sprites": "node scripts/generate-sprites.mjs",
     "coin": "node scripts/capture-assets.mjs --subject coin",
     "balloon": "node scripts/capture-assets.mjs --subject balloon",
     "vercel-build": "npm run build"
@@ -60,6 +61,7 @@
     "fast-check": "4.11.0",
     "lefthook": "2.3.2",
     "playwright-core": "1.65.2",
+    "sharp": "0.35.6",
     "typescript": "7.0.2"
   },
   "overrides": {
