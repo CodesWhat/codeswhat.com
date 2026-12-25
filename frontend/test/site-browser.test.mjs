@@ -785,14 +785,17 @@ test("an unknown address gets a page with a way back", { timeout: 30_000 }, asyn
   await page.waitForURL(`${baseUrl}/`);
 });
 
+// WCAG relative luminance of an rgb() string or an [r, g, b] array.
+function luminance(color) {
+  const channels = typeof color === "string" ? color.match(/\d+/g) : color;
+  const [r, g, b] = channels.map((value) => {
+    const channel = Number(value) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 test("the focus ring stands out from the page in both themes", { timeout: 30_000 }, async (t) => {
-  const luminance = (color) => {
-    const [r, g, b] = color.match(/\d+/g).map((value) => {
-      const channel = Number(value) / 255;
-      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
   for (const colorScheme of ["light", "dark"]) {
     const context = await browser.newContext({ colorScheme });
     t.after(() => context.close());
@@ -820,6 +823,14 @@ test("the focus ring stands out from the page in both themes", { timeout: 30_000
   }
 });
 
+// Every page, for the tests that visit all of them.
+const PAGE_PATHS = [
+  "/",
+  "/support",
+  ...PROJECT_SLUGS.map((slug) => `/projects/${slug}`),
+  "/no-such-page",
+];
+
 // axe can't judge text on the dotted and highlighted backgrounds, so it doesn't report those.
 for (const [colorScheme, width] of [
   ["light", 1280],
@@ -840,13 +851,7 @@ for (const [colorScheme, width] of [
       viewport: { width, height: 900 },
     });
     t.after(() => context.close());
-    const paths = [
-      "/",
-      "/support",
-      ...PROJECT_SLUGS.map((slug) => `/projects/${slug}`),
-      "/no-such-page",
-    ];
-    for (const path of paths) {
+    for (const path of PAGE_PATHS) {
       const page = await context.newPage();
       await page.goto(`${baseUrl}${path}`);
       await page.evaluate(axe);
@@ -857,6 +862,417 @@ for (const [colorScheme, width] of [
       assert.deepEqual(violations, [], path);
       await page.close();
     }
+  });
+}
+
+// One page to navigate from path to path. bypassCSP only lets the tests inject
+// into it, and nothing but the local server is reachable.
+async function auditPage(t, colorScheme, width) {
+  const context = await browser.newContext({
+    bypassCSP: true,
+    colorScheme,
+    reducedMotion: "reduce",
+    viewport: { width, height: 900 },
+  });
+  t.after(() => context.close());
+  await context.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin === baseUrl) return route.continue();
+    return route.abort();
+  });
+  return context.newPage();
+}
+
+// Hides every glyph without moving anything or repainting a background.
+// `color` stays, so currentColor borders and backgrounds don't change.
+const HIDE_TEXT = `*, *::before, *::after {
+  -webkit-text-fill-color: transparent !important;
+  -webkit-text-stroke-color: transparent !important;
+  text-decoration-color: transparent !important;
+  text-shadow: none !important;
+  transition: none !important;
+}`;
+
+// One element's own text at a time is painted in a colour far from every
+// background, to find which pixels its glyphs cover. The real text colour can't
+// do that: dark ink on a dark page is what needs catching.
+const MARKER = [255, 0, 255];
+const MARK_TEXT = `[data-a11y-mark] { -webkit-text-fill-color: rgb(${MARKER}) !important; }`;
+
+// The elements whose own text is behind an axe target and not yet measured. A
+// highlighted word brings the rest of its heading, which can land on the band.
+function textElements(selector) {
+  const matches = document.querySelectorAll(selector);
+  if (matches.length !== 1) throw new Error(`${selector} matches ${matches.length} elements`);
+  const [target] = matches;
+  const root = (target.localName === "em" && target.closest("h1, h2, h3")) || target;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  window.__measured ??= new Set();
+  window.__found = [];
+  const runs = [];
+  let text = 0;
+  let measured = 0;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent.trim()) continue;
+    text += 1;
+    const element = node.parentElement;
+    if (window.__measured.has(element)) {
+      measured += 1;
+      continue;
+    }
+    const box = element.getBoundingClientRect();
+    const shown = element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    // 1px is the screen-reader-only clip.
+    if (!shown || box.width <= 1 || box.height <= 1) continue;
+    window.__measured.add(element);
+    window.__found.push(element);
+    let opacity = 1;
+    for (let at = element; at; at = at.parentElement)
+      opacity *= Number(getComputedStyle(at).opacity);
+    const { color, fontSize, fontWeight } = getComputedStyle(element);
+    const size = Number.parseFloat(fontSize);
+    runs.push({
+      text: node.textContent.trim().slice(0, 40),
+      beside: !target.contains(element),
+      color,
+      opacity,
+      large: size >= 24 || (size >= 18.66 && Number(fontWeight) >= 700),
+    });
+  }
+  const skipped = runs.length > 0 || measured > 0 ? null : text > 0 ? "not visible" : "no text";
+  return { runs, skipped };
+}
+
+// Marks one found element and returns the part of the screen its glyphs are in.
+function markText(index) {
+  const element = window.__found[index];
+  element.scrollIntoView({ block: "center" });
+  element.dataset.a11yMark = "";
+  const rects = [...element.childNodes]
+    .filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+    .flatMap((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return [...range.getClientRects()];
+    });
+  // Italics and descenders can reach past the text's own box.
+  const margin = Number.parseFloat(getComputedStyle(element).fontSize) / 2;
+  const x = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.left)) - margin));
+  const y = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.top)) - margin));
+  const right = Math.min(innerWidth, Math.ceil(Math.max(...rects.map((r) => r.right)) + margin));
+  const bottom = Math.min(innerHeight, Math.ceil(Math.max(...rects.map((r) => r.bottom)) + margin));
+  return { x, y, width: right - x, height: bottom - y };
+}
+
+// The distinct background colours under the glyphs: the pixels the marked text
+// covers by half or more.
+async function glyphBackgrounds({ marked, hidden, marker }) {
+  const pixels = async (png) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    return context.getImageData(0, 0, image.width, image.height).data;
+  };
+  const [over, under] = [await pixels(marked), await pixels(hidden)];
+  const colors = new Set();
+  let glyphs = 0;
+  for (let at = 0; at < under.length; at += 4) {
+    let moved = 0;
+    let full = 0;
+    for (let channel = 0; channel < 3; channel += 1) {
+      const span = marker[channel] - under[at + channel];
+      moved += (over[at + channel] - under[at + channel]) * span;
+      full += span * span;
+    }
+    if (full < 10_000) throw new Error("a background is too close to the marker colour");
+    if (moved / full < 0.5) continue;
+    glyphs += 1;
+    colors.add((under[at] << 16) | (under[at + 1] << 8) | under[at + 2]);
+  }
+  return {
+    glyphs,
+    colors: [...colors].map((value) => [value >> 16, (value >> 8) & 255, value & 255]),
+  };
+}
+
+// The lowest contrast between a run's text colour and any pixel behind it.
+function worstContrast({ color, opacity }, backgrounds) {
+  assert.match(color, /^rgba?\(/, "a text colour this test can read");
+  const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
+  const alpha = a * opacity;
+  let worst = { ratio: Number.POSITIVE_INFINITY };
+  for (const background of backgrounds) {
+    const text = [r, g, b].map((channel, i) =>
+      Math.round(channel * alpha + background[i] * (1 - alpha)),
+    );
+    const [dark, light] = [luminance(text), luminance(background)].sort((x, y) => x - y);
+    const ratio = (light + 0.05) / (dark + 0.05);
+    if (ratio < worst.ratio) worst = { ratio, text, background };
+  }
+  return worst;
+}
+
+for (const [colorScheme, width] of [
+  ["light", 1280],
+  ["dark", 375],
+]) {
+  test(`text axe can't judge has enough contrast (${colorScheme}, ${width}px)`, {
+    timeout: 120_000,
+  }, async (t) => {
+    const axe = readFileSync(
+      new URL("../node_modules/axe-core/axe.min.js", import.meta.url),
+      "utf8",
+    );
+    const page = await auditPage(t, colorScheme, width);
+    const failures = [];
+    const skipped = {};
+    const counts = [];
+    let lowest = [];
+    for (const path of PAGE_PATHS) {
+      await page.goto(`${baseUrl}${path}`);
+      await page.evaluate(() => document.fonts.ready.then(() => {}));
+      await page.evaluate(axe);
+      const targets = await page.evaluate(async () => {
+        const { incomplete } = await globalThis.axe.run(document, {
+          runOnly: ["color-contrast"],
+        });
+        return incomplete.flatMap(({ nodes }) => nodes.map(({ target }) => target.join(" ")));
+      });
+      await page.addStyleTag({ content: HIDE_TEXT + MARK_TEXT });
+      let checked = 0;
+      for (const selector of targets) {
+        const found = await page.evaluate(textElements, selector);
+        if (found.skipped) skipped[found.skipped] = (skipped[found.skipped] ?? 0) + 1;
+        for (const [i, run] of found.runs.entries()) {
+          const clip = await page.evaluate(markText, i);
+          const marked = await page.screenshot({ clip, scale: "css" });
+          await page.evaluate((index) => delete window.__found[index].dataset.a11yMark, i);
+          const hidden = await page.screenshot({ clip, scale: "css" });
+          const { glyphs, colors } = await page.evaluate(glyphBackgrounds, {
+            marked: marked.toString("base64"),
+            hidden: hidden.toString("base64"),
+            marker: MARKER,
+          });
+          checked += 1;
+          const label = run.beside ? `the heading around ${selector}` : selector;
+          const where = `${path} ${label} "${run.text}"`;
+          if (glyphs === 0) {
+            failures.push(`no glyph pixels found: ${where}`);
+            continue;
+          }
+          const { ratio, text, background } = worstContrast(run, colors);
+          const required = run.large ? 3 : 4.5;
+          const line = `${ratio.toFixed(2)}:1 (needs ${required}) ${where}, rgb(${text}) on rgb(${background})`;
+          lowest.push({ margin: ratio / required, line });
+          if (ratio < required) failures.push(line);
+        }
+      }
+      counts.push(`${path} ${checked}`);
+      lowest = lowest.sort((a, b) => a.margin - b.margin).slice(0, 5);
+    }
+    t.diagnostic(`text elements checked: ${counts.join(", ")}`);
+    t.diagnostic(`axe targets skipped: ${JSON.stringify(skipped)}`);
+    for (const { line } of lowest) t.diagnostic(`closest to the limit: ${line}`);
+    assert.ok(lowest.length > 0, "no text was measured");
+    assert.deepEqual(failures, []);
+  });
+}
+
+// WebKit on macOS only Tabs to links with Alt held. Ask a bare page which key
+// reaches a link here, so a fault in the site can't change the answer.
+async function linkTabKey(page) {
+  for (const key of ["Tab", "Alt+Tab"]) {
+    await page.setContent('<a href="#a">a link</a>');
+    await page.keyboard.press(key);
+    if (await page.evaluate(() => document.activeElement.tagName === "A")) return key;
+  }
+  return null;
+}
+
+// Before the first Tab: list the controls a keyboard has to reach and note how
+// everything looks at rest, to compare with how it looks when focused.
+function startWalk() {
+  const look = (element) => {
+    const style = getComputedStyle(element);
+    return {
+      outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
+      painted:
+        style.outlineStyle !== "none" &&
+        Number.parseFloat(style.outlineWidth) > 0 &&
+        !/, 0\)$|^transparent$/.test(style.outlineColor),
+      rest: [
+        style.boxShadow,
+        style.borderColor,
+        style.borderStyle,
+        style.borderWidth,
+        style.backgroundColor,
+        style.color,
+        style.textDecorationLine,
+      ].join(),
+    };
+  };
+  const name = (element) => {
+    const label = element.textContent.trim() || element.getAttribute("aria-label") || element.name;
+    return `${element.localName} "${String(label).slice(0, 40)}" ${element.getAttribute("href") ?? ""}`.trim();
+  };
+  const hidden = (element) =>
+    !element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
+    element.closest('[aria-hidden="true"], [inert]') !== null;
+  // Some of what's drawn is on screen, the WCAG 2.4.11 line. Engines don't promise
+  // more: Firefox leaves a partly visible link where it is. Going by the drawn
+  // fragments skips the empty ones around a link that wraps a block.
+  const onScreen = (element) =>
+    [...element.getClientRects()].some(
+      (r) =>
+        r.width > 0 &&
+        r.height > 0 &&
+        r.right > 0 &&
+        r.left < innerWidth &&
+        r.bottom > 0 &&
+        r.top < innerHeight,
+    );
+  const controls = [...document.querySelectorAll("a[href], button, input, summary")].filter(
+    (element) => !element.disabled && element.type !== "hidden" && !hidden(element),
+  );
+  const atRest = new Map([...document.querySelectorAll("*")].map((el) => [el, look(el)]));
+  window.__walk = { look, name, hidden, onScreen, controls, atRest, stops: [] };
+  return controls.length;
+}
+
+// What has focus now, or null once focus has left the page.
+function readStop() {
+  const { look, name, hidden, controls, atRest, stops } = window.__walk;
+  const element = document.activeElement;
+  if (!element || element === document.body || element === document.documentElement) return null;
+  const previous = stops.at(-1);
+  const seen = stops.indexOf(element);
+  stops.push(element);
+  const box = element.getBoundingClientRect();
+  const now = look(element);
+  const before = atRest.get(element);
+  return {
+    name: name(element),
+    seen,
+    control: controls.indexOf(element),
+    backwards:
+      previous !== undefined &&
+      !(previous.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING),
+    // 1px is the screen-reader-only clip, which hides a field like the honeypot.
+    hidden: hidden(element) || box.width <= 1 || box.height <= 1,
+    honeypot: element.matches('input[name="website"]'),
+    skipLink: element.matches('a[href="#main"]'),
+    indicator: (now.painted && now.outline !== before?.outline) || now.rest !== before?.rest,
+  };
+}
+
+async function openForKeyboard(page, path) {
+  await page.goto(`${baseUrl}${path}`);
+  // Enabled once React has hydrated the form.
+  await page.locator("button:enabled", { hasText: "Notify me" }).waitFor();
+}
+
+// Tabs through one page and returns everything that's wrong with the trip.
+async function walkPage(page, path, key) {
+  const problems = [];
+  await openForKeyboard(page, path);
+  assert.equal(await page.locator('input[name="website"]').count(), 1, `${path}: the honeypot`);
+  const controls = await page.evaluate(startWalk);
+  const stops = [];
+  const cap = controls + 10;
+  let stayed = false;
+  for (let press = 0; press < cap; press += 1) {
+    await page.keyboard.press(key);
+    const stop = await page.evaluate(readStop);
+    if (stop === null || stop.seen === 0) break;
+    // Firefox sometimes spends one Tab after the last control on its own toolbar,
+    // and the page still reports that control as focused.
+    if (!stayed && stop.control === controls - 1 && stop.seen === stops.length - 1) {
+      stayed = true;
+      continue;
+    }
+    if (stop.seen > 0) {
+      problems.push(`focus came back to ${stop.name} before the end of the page`);
+      break;
+    }
+    // WebKit scrolls to a text field a moment after focusing it.
+    const scrolled = await page
+      .waitForFunction(() => window.__walk.onScreen(document.activeElement), undefined, {
+        timeout: 1_000,
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!scrolled) problems.push(`focused outside the viewport: ${stop.name}`);
+    stops.push(stop);
+    if (press === cap - 1) problems.push(`focus was still on the page after ${cap} presses`);
+  }
+
+  const missed = await page.evaluate(
+    (reached) =>
+      window.__walk.controls
+        .filter((_, i) => !reached.includes(i))
+        .map((element) => window.__walk.name(element)),
+    stops.map((stop) => stop.control),
+  );
+  problems.push(...missed.map((name) => `never reached: ${name}`));
+  for (const stop of stops) {
+    if (stop.honeypot) problems.push("the honeypot was focused");
+    if (stop.hidden) problems.push(`hidden element focused: ${stop.name}`);
+    if (stop.backwards) problems.push(`out of DOM order: ${stop.name}`);
+    if (!stop.indicator) problems.push(`no visible focus indicator: ${stop.name}`);
+  }
+
+  // From the last stop, Shift+Tab goes back to the one before it.
+  if (stops.length > 1) {
+    await page.evaluate((last) => window.__walk.stops[last].focus(), stops.length - 1);
+    await page.keyboard.press(`Shift+${key}`);
+    const stop = await page.evaluate(readStop);
+    const previous = stops.length - 2;
+    if (stop?.seen !== previous) {
+      problems.push(`Shift+Tab went to ${stop?.name ?? "nothing"}, not ${stops[previous].name}`);
+    }
+  }
+
+  if (!stops[0]?.skipLink) {
+    problems.push(`the first stop is ${stops[0]?.name ?? "nothing"}, not the skip link`);
+  } else {
+    await openForKeyboard(page, path);
+    await page.keyboard.press(key);
+    await page.keyboard.press("Enter");
+    const inMain = () =>
+      page.evaluate(() => document.querySelector("main#main")?.contains(document.activeElement));
+    if (!(await inMain())) await page.keyboard.press(key);
+    if (!(await inMain())) problems.push("the skip link doesn't lead into main");
+  }
+  return { stops: stops.length, controls, problems: problems.map((line) => `${path}: ${line}`) };
+}
+
+for (const [colorScheme, width] of [
+  ["light", 1280],
+  ["dark", 375],
+]) {
+  test(`the keyboard reaches every control in order (${colorScheme}, ${width}px)`, {
+    timeout: 120_000,
+  }, async (t) => {
+    const page = await auditPage(t, colorScheme, width);
+    // Focusing the email field loads Turnstile, so it gets the local stand-in.
+    await turnstilePage(t, "withhold", page);
+    const key = await linkTabKey(page);
+    assert.ok(key, `${engineName}: neither Tab nor Alt+Tab moves focus to a link`);
+    const problems = [];
+    const counts = [];
+    for (const path of PAGE_PATHS) {
+      const walk = await walkPage(page, path, key);
+      counts.push(`${path} ${walk.stops}/${walk.controls}`);
+      problems.push(...walk.problems);
+    }
+    t.diagnostic(`${key}, stops/controls: ${counts.join(", ")}`);
+    assert.deepEqual(problems, []);
   });
 }
 

@@ -25,7 +25,9 @@
   --pine: #8fc2b6;
   --orange-text: var(--orange);
   --dot: rgba(243, 244, 246, 0.16);
-  --hl: linear-gradient(transparent 14%, var(--lime) 14%, var(--lime) 90%, transparent 90%);
+  /* The dark band holds dark ink, so it has to reach the bottom of every descender,
+     and no further: the next line's light text starts right under it. */
+  --hl: linear-gradient(transparent 14%, var(--lime) 14%, var(--lime) 93.2%, transparent 93.2%);
   --hl-ink: #111827;
   color-scheme: dark;
 }
@@ -40,7 +42,7 @@
     --pine: #8fc2b6;
     --orange-text: var(--orange);
     --dot: rgba(243, 244, 246, 0.16);
-    --hl: linear-gradient(transparent 14%, var(--lime) 14%, var(--lime) 90%, transparent 90%);
+    --hl: linear-gradient(transparent 14%, var(--lime) 14%, var(--lime) 93.2%, transparent 93.2%);
     --hl-ink: #111827;
     color-scheme: dark;
   }
