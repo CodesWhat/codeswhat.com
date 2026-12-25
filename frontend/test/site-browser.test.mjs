@@ -500,10 +500,12 @@ test("catalogue link targets and mono labels remain readable on desktop and mobi
 });
 
 // A README written as prose is rendered, so compare it with the Markdown syntax taken out.
-async function assertRenderedMarkdown(row, slug, format, excerpt) {
+async function assertRenderedMarkdown(row, slug, format, excerpt, install) {
   const plain = (markdown) => markdown.replaceAll("**", "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
-  assert.equal(await row.locator("pre").count(), 0, `${slug}: prose isn't shown as code`);
-  const body = row.locator("dd > :first-child");
+  const commands = install ? 1 : 0;
+  assert.equal(await row.locator("pre").count(), commands, `${slug}: prose isn't shown as code`);
+  // An install command sits above the prose, so the prose is what follows it.
+  const body = row.locator(install ? "dd > pre:first-child + *" : "dd > :first-child");
   if (format === "steps") {
     assert.equal(await body.evaluate((el) => el.tagName), "OL", slug);
     const items = await body.locator("> li").allTextContents();
@@ -573,6 +575,7 @@ test("field notes show attributed README excerpts and leave unsourced examples a
       "steps",
     ],
   ];
+  const installs = { idlescreen: "brew install --cask codeswhat/tap/idlescreen" };
   for (const [slug, firstLine, format = "code"] of examples) {
     await page.goto(`${baseUrl}/projects/${slug}`, { waitUntil: "networkidle" });
     const row = page.locator("dl > div").filter({ hasText: "Specimen in use" });
@@ -580,18 +583,28 @@ test("field notes show attributed README excerpts and leave unsourced examples a
     const { excerpt } = SPECIMEN_EXAMPLES[slug];
     const lines = excerpt.split("\n");
     assert.equal(lines[0], firstLine, slug);
+    const install = installs[slug];
+    if (install) {
+      const command = row.locator("dd > :first-child");
+      assert.equal(await command.evaluate((el) => el.tagName), "PRE", `${slug}: install is code`);
+      assert.equal(await command.locator("> code").textContent(), install, slug);
+      const shown = (await row.textContent()).split(install).length - 1;
+      assert.equal(shown, 1, `${slug}: the install command appears once`);
+    }
     if (format === "code") {
       const rendered = await row.locator("pre code").textContent();
       assert.equal(rendered, excerpt, `${slug}: complete rendered excerpt`);
     } else {
-      await assertRenderedMarkdown(row, slug, format, excerpt);
+      await assertRenderedMarkdown(row, slug, format, excerpt, install);
     }
     assert.ok(lines.length >= 3 && lines.length <= 6, `${slug}: a short excerpt`);
     const source = row.getByRole("link", { name: "Read the full README" });
     const sourceUrl = await source.getAttribute("href");
     assert.equal(sourceUrl, SPECIMEN_EXAMPLES[slug].sourceUrl, `${slug}: exact source URL`);
     const [, start, end] = sourceUrl.match(/#L(\d+)-L(\d+)$/);
-    assert.equal(Number(end) - Number(start) + 1, lines.length, `${slug}: source range length`);
+    // An install range also covers the command, its closing fence and a blank line.
+    const sourced = lines.length + (install ? 3 : 0);
+    assert.equal(Number(end) - Number(start) + 1, sourced, `${slug}: source range length`);
     assert.match(
       await source.getAttribute("href"),
       new RegExp(
@@ -618,6 +631,10 @@ test("field notes say what a project runs on, and leave the row out for a websit
   const row = page.locator("dl > div").filter({ has: page.getByText("Runs on", { exact: true }) });
   await page.goto(`${baseUrl}/projects/dilated`, { waitUntil: "networkidle" });
   assert.equal(await row.locator("dd").textContent(), "Apple silicon Macs, macOS 26 or later");
+
+  // IdleScreen's README names macOS 26 and calls 27 untested.
+  await page.goto(`${baseUrl}/projects/idlescreen`, { waitUntil: "networkidle" });
+  assert.equal(await row.locator("dd").textContent(), "Apple silicon Macs, macOS 26");
 
   await page.goto(`${baseUrl}/projects/systema-machinae`, { waitUntil: "networkidle" });
   assert.equal(await page.getByText("Handling", { exact: true }).count(), 1);

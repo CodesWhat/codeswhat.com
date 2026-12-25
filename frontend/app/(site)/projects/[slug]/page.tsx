@@ -257,6 +257,11 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
               <div>
                 <dt>Specimen in use</dt>
                 <dd>
+                  {example.install ? (
+                    <pre className={styles.example}>
+                      <code>{example.install}</code>
+                    </pre>
+                  ) : null}
                   <Excerpt excerpt={example.excerpt} format={example.format} />
                   <p className={styles.exampleSource}>
                     README excerpt · <a href={example.sourceUrl}>Read the full README</a>
