@@ -100,8 +100,10 @@ The homepage uses the Drydock and Mouthtype screenshots to show how Scott built 
 The header, catalogue, project pages and share cards use the transparent WebPs
 in `frontend/public/sprites/`. Keep the 1254 × 1254 originals at full resolution.
 We used cwebp at quality 94 with sharp YUV conversion and lossless alpha.
-The browser sizes the same image for each placement. Changing its bytes updates
-the URL on the next build.
+The browser picks a smaller copy, or the original, to fit each placement. When
+the art changes, run `npm run sprites` in `frontend/` and commit the copies it
+writes beside the originals. Changing an image's bytes updates its URL on the
+next build.
 
 Keep the PNGs alongside the WebPs for pages opened before the format change.
 When changing formats again, ship both sets of files before switching URLs so

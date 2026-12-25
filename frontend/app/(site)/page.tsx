@@ -73,7 +73,7 @@ export default function Home() {
                   href={`#plate-${s.slug}`}
                   aria-label={s.name}
                 >
-                  <Sprite slug={s.slug} size={72} label={s.alt} decorative />
+                  <Sprite slug={s.slug} size={72} label={s.alt} decorative priority="eager" />
                   <span className={styles.figureName} aria-hidden="true">
                     {s.name}
                   </span>
