@@ -229,7 +229,7 @@ export function EmailSignupForm() {
     // Check honeypot (anti-bot): pretend it worked, send nothing.
     if (honeypotValue) {
       setStatus("success");
-      setMessage("Thanks. Check your inbox to find out what's next.");
+      setMessage("Almost done. Check your inbox and click the link to confirm your signup.");
       return;
     }
 
@@ -283,7 +283,9 @@ export function EmailSignupForm() {
         setStatus("success");
         setDuplicate(already);
         setMessage(
-          already ? String(data.message) : "Thanks. Check your inbox to find out what's next.",
+          already
+            ? String(data.message)
+            : "Almost done. Check your inbox and click the link to confirm your signup.",
         );
         setEmail("");
       } else {
@@ -365,7 +367,7 @@ export function EmailSignupForm() {
             : status === "success"
               ? duplicate
                 ? "Already signed up"
-                : "Subscribed"
+                : "Check your inbox"
               : "Notify me"}
         </button>
       </div>

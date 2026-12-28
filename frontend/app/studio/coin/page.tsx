@@ -3,7 +3,7 @@ import { CoinStudio } from "@/components/studio/CoinStudio";
 
 /**
  * Dev-only capture harness for minting the spinning coin as a transparent
- * animation — see scripts/capture-coin.mjs. Never meant to ship: it 404s in
+ * animation — see scripts/capture-assets.mjs. Never meant to ship: it 404s in
  * production so no stray /studio/coin page goes live.
  *
  * Query params tune the shot, e.g. /studio/coin?dark=1&size=512&tilt=0.32

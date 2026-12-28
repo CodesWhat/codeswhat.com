@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import styles from "@/components/catalogue/catalogue.module.css";
+import { Highlight } from "@/components/catalogue/Highlight";
 import { Sprite } from "@/components/catalogue/Sprite";
 import { SupportLink } from "@/components/catalogue/SupportLink";
 import { TrackedCtaLink } from "@/components/catalogue/TrackedCtaLink";
@@ -122,13 +123,13 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
               Plate {s.no} · {s.kind}
             </p>
             <h1 id="spec-title" className={`${styles.display} ${styles.detailName}`}>
-              <em>{s.name}</em>
+              <Highlight>{s.name}</Highlight>
             </h1>
             <p className={styles.detailLatin}>{s.latin}</p>
             <p className={styles.lede}>{s.about}</p>
             {s.comingSoon ? <p className={styles.chip}>Coming soon</p> : null}
             {s.retired ? <p className={styles.chip}>No longer updated</p> : null}
-            <ul className={styles.metaRow} aria-label="License and language">
+            <ul className={styles.metaRow} aria-label="License, language and type">
               <li>{s.license}</li>
               <li>{s.language}</li>
               <li>{s.kind}</li>
@@ -158,6 +159,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
                     rel="noopener noreferrer"
                   >
                     Repository
+                    <span className={styles.srOnly}> (opens in a new tab)</span>
                   </a>
                 ) : null}
                 {s.repo ? (
@@ -168,6 +170,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
                     rel="noopener noreferrer"
                   >
                     Releases
+                    <span className={styles.srOnly}> (opens in a new tab)</span>
                   </a>
                 ) : null}
                 {s.docs ? (
@@ -178,6 +181,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
                     rel="noopener noreferrer"
                   >
                     Docs
+                    <span className={styles.srOnly}> (opens in a new tab)</span>
                   </a>
                 ) : null}
               </div>
@@ -216,7 +220,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
           <header>
             <p className={styles.eyebrow}>Field notes</p>
             <h2 id="notes-title" className={styles.h2}>
-              What to <em>look for.</em>
+              What to <Highlight>look for.</Highlight>
             </h2>
           </header>
           <dl className={styles.specs}>

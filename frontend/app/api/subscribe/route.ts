@@ -214,7 +214,7 @@ async function verifyChallenge(
 // EmailOctopus sends nothing for an existing contact, and the 409 doesn't say whether
 // it is subscribed, pending or unsubscribed, so the copy has to fit all three.
 const DUPLICATE_MESSAGE =
-  "That address has signed up before, so we won't send another email. Check your inbox and spam for the first one, or write to hello@codeswhat.com.";
+  "That address has signed up before, so I won't send another email. Check your inbox and spam for the first one, or write to hello@codeswhat.com.";
 
 // The error body is third-party JSON of any shape; only a string title can mark a duplicate.
 function isDuplicateTitle(data: unknown): boolean {
@@ -413,7 +413,7 @@ export async function POST(request: Request) {
 
     // Success!
     return NextResponse.json(
-      { message: "What's next? Check your inbox to find out 👀" },
+      { message: "Almost done. Check your inbox and click the link to confirm your signup." },
       { status: 200 },
     );
   } catch (error) {

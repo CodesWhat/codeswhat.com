@@ -191,6 +191,12 @@
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+/* A second line's highlight must not paint over the highlighted letters above it, so they sit on
+   top of every fragment. */
+.display em > span,
+.h2 em > span {
+  position: relative;
+}
 .h2 {
   margin: 0;
   font-family: var(--font-cat-serif), serif;
@@ -462,10 +468,19 @@
   letter-spacing: -0.04em;
   white-space: nowrap;
 }
+/* The highlight's own box stays inside the wordmark's line, clear of the text below. */
+.wordmark em {
+  display: inline-block;
+  line-height: 0.9;
+}
 .fine {
   margin: 12px 0 0;
   font-size: 13px;
   color: var(--muted);
+}
+/* Keeps a note under a subheading off the rule that follows it. */
+.subhead + .fine {
+  margin-bottom: 16px;
 }
 
 /* mobile: services collapse to cards */
@@ -882,6 +897,18 @@
   text-transform: uppercase;
   color: var(--muted);
   margin-right: auto;
+}
+/* A row of its own when the licence wraps is as tall as the links' row. */
+.plateFoot .chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.plateLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin-left: auto;
 }
 .plateFoot a {
   display: inline-flex;

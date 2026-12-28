@@ -88,7 +88,7 @@ export const PROJECTS: Project[] = [
     category: "server-tool",
     tagline: "Container update monitoring",
     description:
-      "Self-hosted update monitoring. Finds what you're running, flags outdated or exposed images, and tells you.",
+      "Self-hosted container updates. See what's outdated and what changed, then apply updates when you're ready.",
     status: "MIT · TypeScript",
     href: "https://getdrydock.com",
   },
@@ -146,7 +146,7 @@ export const PROJECTS: Project[] = [
     category: "web-app",
     tagline: "A live bot census, set as a field guide",
     description:
-      "A live census of the bots that visit a website, set as a field guide. A lab project, and the one that's live today.",
+      "A live census of the bots that visit systemamachinae.com. Each one becomes a pixel creature on a shared island.",
     status: "MIT · TypeScript",
     href: "https://systemamachinae.com",
   },

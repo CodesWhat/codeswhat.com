@@ -762,12 +762,16 @@ test("claudeline's field notes lead with its repository and show the install com
       .evaluate((el) => getComputedStyle(el).backgroundColor);
   await page.goto(`${baseUrl}/projects/drydock`, { waitUntil: "networkidle" });
   const primary = await background("Visit the site (opens in a new tab)");
-  assert.notEqual(await background("Repository"), primary, "a project with a site keeps it first");
+  assert.notEqual(
+    await background("Repository (opens in a new tab)"),
+    primary,
+    "a project with a site keeps it first",
+  );
 
   await page.goto(`${baseUrl}/projects/claudeline`, { waitUntil: "networkidle" });
   assert.equal(await page.getByRole("link", { name: /Visit the site/ }).count(), 0);
-  assert.equal(await background("Repository"), primary);
-  assert.notEqual(await background("Releases"), primary);
+  assert.equal(await background("Repository (opens in a new tab)"), primary);
+  assert.notEqual(await background("Releases (opens in a new tab)"), primary);
 
   const { install, excerpt, sourceUrl } = SPECIMEN_EXAMPLES.claudeline;
   const row = page.locator("dl > div").filter({ hasText: "Specimen in use" });
@@ -901,8 +905,14 @@ test("project screenshots load at the size the page reserved for them", {
 });
 
 test("already-open Dilated pages can still fetch the previous screenshots", async () => {
-  // Pages served before the Overview update can still lazy-load either WebP from 684b263.
-  for (const [path, digest] of [
+  // Pages served before the Overview update can still lazy-load either WebP from 684b263,
+  // and pages served before the Awake capture can still load the Overview PNG.
+  for (const [path, digest, type = "image/webp"] of [
+    [
+      "/shots/dilated-c7510316.png",
+      "0ae27dd74491ffee50b6f76eca424deb9eba8fe1eb3dee1017007ff49a820742",
+      "image/png",
+    ],
     ["/shots/dilated-800.webp", "75b74352078a737c3feb21a407f88002e46e2c6a46c9d778576550a084571194"],
     [
       "/shots/dilated-1600.webp",
@@ -914,7 +924,7 @@ test("already-open Dilated pages can still fetch the previous screenshots", asyn
       redirect: "error",
     });
     assert.equal(response.status, 200, path);
-    assert.equal(response.headers.get("content-type"), "image/webp", path);
+    assert.equal(response.headers.get("content-type"), type, path);
     const bytes = Buffer.from(await response.arrayBuffer());
     assert.equal(createHash("sha256").update(bytes).digest("hex"), digest, path);
   }
@@ -974,11 +984,17 @@ test("a project with a repository links its releases, and one without doesn't", 
 }, async (t) => {
   const page = await localPage(t);
   await page.goto(`${baseUrl}/projects/drydock`, { waitUntil: "networkidle" });
-  const releases = page.getByRole("link", { name: "Releases", exact: true });
+  const releases = page.getByRole("link", { name: "Releases (opens in a new tab)", exact: true });
   assert.equal(
     await releases.getAttribute("href"),
     "https://github.com/CodesWhat/drydock/releases",
   );
+  for (const label of ["Repository", "Releases", "Docs"]) {
+    const name = `${label} (opens in a new tab)`;
+    const link = page.getByRole("link", { name, exact: true });
+    assert.equal(await link.getAttribute("target"), "_blank", label);
+  }
+  assert.equal(await page.getByRole("list", { name: "License, language and type" }).count(), 1);
 
   await page.goto(`${baseUrl}/projects/systema-machinae`, { waitUntil: "networkidle" });
   assert.equal(await page.getByRole("link", { name: "Visit the site" }).count(), 1);
@@ -1121,7 +1137,7 @@ function textElements(selector) {
   const matches = document.querySelectorAll(selector);
   if (matches.length !== 1) throw new Error(`${selector} matches ${matches.length} elements`);
   const [target] = matches;
-  const root = (target.localName === "em" && target.closest("h1, h2, h3")) || target;
+  const root = target.closest("em")?.closest("h1, h2, h3") || target;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   window.__measured ??= new Set();
   window.__found = [];
@@ -1313,13 +1329,13 @@ test("the heading highlight reaches past its last glyph", { timeout: 30_000 }, a
     await page.goto(`${baseUrl}/projects/portwing`);
     await page.evaluate(() => document.fonts.ready.then(() => {}));
     await page.addStyleTag({ content: HIDE_TEXT + MARK_TEXT });
-    await page.locator("h1 em").evaluate((element) => {
+    await page.locator("h1 em > span").evaluate((element) => {
       window.__found = [element];
     });
     const clip = await page.evaluate(markText, 0);
     const marked = await page.screenshot({ clip });
     const edge = await page.locator("h1 em").evaluate((element) => {
-      delete element.dataset.a11yMark;
+      delete element.firstElementChild.dataset.a11yMark;
       return element.getBoundingClientRect().right;
     });
     const hidden = await page.screenshot({ clip });
@@ -1331,6 +1347,116 @@ test("the heading highlight reaches past its last glyph", { timeout: 30_000 }, a
     assert.ok(glyphs > 0, `${width}px: no glyph pixels found`);
     const overhang = clip.x + right / 4 - edge;
     assert.ok(overhang <= 0, `${width}px: the heading sticks out ${overhang.toFixed(2)}px`);
+  }
+});
+
+// The wordmark is huge and its highlight is taller than its line, so it can cover what follows.
+test("the footer wordmark's highlight stays clear of the privacy text", {
+  timeout: 60_000,
+}, async (t) => {
+  for (const colorScheme of ["light", "dark"]) {
+    for (const width of [390, 768, 1024, 1360]) {
+      const page = await auditPage(t, colorScheme, width);
+      await page.goto(baseUrl);
+      await page.evaluate(() => document.fonts.ready.then(() => {}));
+      const { lines, covered } = await page.locator("footer").evaluate((footer) => {
+        const em = footer.querySelector('p[aria-hidden="true"] em');
+        const range = document.createRange();
+        range.selectNodeContents(em.parentElement.nextElementSibling);
+        const box = em.getBoundingClientRect();
+        const rects = [...range.getClientRects()];
+        return {
+          lines: rects.length,
+          covered: rects
+            .filter((r) => r.left < box.right && r.right > box.left)
+            .map((r) => Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top))
+            .filter((depth) => depth > 0),
+        };
+      });
+      assert.ok(lines > 0, `${colorScheme} ${width}px: no privacy text found`);
+      assert.deepEqual(covered, [], `${colorScheme} ${width}px: the highlight covers the text`);
+    }
+  }
+});
+
+// A second line's highlight must not paint over the highlighted descenders of the line above.
+test("a wrapped heading highlight doesn't paint over the line above", {
+  timeout: 60_000,
+}, async (t) => {
+  const isMarker = (data, at) => data[at] > 240 && data[at + 1] < 15 && data[at + 2] > 240;
+  for (const width of [390, 1280]) {
+    const page = await auditPage(t, "dark", width, { deviceScaleFactor: 2 });
+    for (const slug of ["portkey-admin-mcp", "systema-machinae"]) {
+      const where = `${slug} ${width}px`;
+      await page.goto(`${baseUrl}/projects/${slug}`);
+      await page.evaluate(() => document.fonts.ready.then(() => {}));
+      await page.addStyleTag({
+        content: `h1, h1 * { -webkit-text-fill-color: rgb(${MARKER}) !important; }`,
+      });
+      const { lines, clip } = await page.locator("h1").evaluate((h1) => {
+        h1.scrollIntoView({ block: "center" });
+        const box = h1.getBoundingClientRect();
+        const margin = Number.parseFloat(getComputedStyle(h1).fontSize) / 2;
+        const x = Math.max(0, Math.floor(box.left - margin));
+        const y = Math.max(0, Math.floor(box.top - margin));
+        return {
+          lines: h1.querySelector("em").getClientRects().length,
+          clip: {
+            x,
+            y,
+            width: Math.min(innerWidth, Math.ceil(box.right + margin)) - x,
+            height: Math.min(innerHeight, Math.ceil(box.bottom + margin)) - y,
+          },
+        };
+      });
+      assert.ok(lines > 1, `${where}: the heading no longer wraps`);
+      const pixels = async () =>
+        sharp(await page.screenshot({ clip }))
+          .ensureAlpha()
+          .raw()
+          .toBuffer();
+      const highlighted = await pixels();
+      await page.addStyleTag({ content: "h1 em { background: transparent !important; }" });
+      const bare = await pixels();
+      let glyphs = 0;
+      let lost = 0;
+      for (let at = 0; at < bare.length; at += 4) {
+        if (!isMarker(bare, at)) continue;
+        glyphs += 1;
+        if (!isMarker(highlighted, at)) lost += 1;
+      }
+      assert.ok(glyphs > 0, `${where}: no glyph pixels found`);
+      assert.equal(lost, 0, `${where}: the highlight covers ${lost} of ${glyphs} glyph pixels`);
+    }
+  }
+});
+
+test("plate footers keep their links on the right, even when the licence wraps", {
+  timeout: 60_000,
+}, async (t) => {
+  for (const width of [320, 390, 768, 1024, 1360]) {
+    const page = await auditPage(t, "light", width);
+    await page.goto(baseUrl);
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+    const feet = await page.locator("#specimens article").evaluateAll((plates) =>
+      plates.map((plate) => {
+        const foot = plate.lastElementChild.lastElementChild;
+        const range = document.createRange();
+        range.selectNodeContents(foot.firstElementChild);
+        const links = [...foot.querySelectorAll("a")];
+        return {
+          name: plate.querySelector("h3").textContent,
+          right: foot.getBoundingClientRect().right - links.at(-1).getBoundingClientRect().right,
+          above: range.getBoundingClientRect().top - foot.getBoundingClientRect().top,
+        };
+      }),
+    );
+    assert.ok(feet.length > 0, "no plates found");
+    for (const { name, right, above } of feet) {
+      // 6px is the footer's own right padding.
+      assert.ok(Math.abs(right - 6) <= 1, `${name} ${width}px: links ${right}px from the right`);
+      assert.ok(above >= 10, `${name} ${width}px: ${above}px between the rule and the licence`);
+    }
   }
 });
 
@@ -1782,7 +1908,9 @@ test("an address typed before hydration is still submitted", {
     { timeout: 15_000 },
   );
   await submit.click();
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
   assert.deepEqual(bodies, [
     { email: "early@example.com", turnstileResponse: TURNSTILE_DUMMY_RESPONSE },
   ]);
@@ -1950,7 +2078,9 @@ test("the signup loads Turnstile only once the form is touched, then submits its
   assert.deepEqual(requests, [], "no Cloudflare request before the form is used");
 
   await signup(page);
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
   assert.equal(requests.length, 1);
   assert.match(requests[0], /render=explicit/);
   assert.deepEqual(bodies, [
@@ -1993,7 +2123,7 @@ test("signup uses the last typed values when the form omits both fields", {
       );
     });
     await page.getByRole("button", { name: "Notify me" }).click();
-    await page.getByRole("button", { name: "Subscribed" }).waitFor({ timeout: 5000 });
+    await page.getByRole("button", { name: "Check your inbox" }).waitFor({ timeout: 5000 });
     assert.deepEqual(bodies, [
       { email: "reader@example.com", turnstileResponse: TURNSTILE_DUMMY_RESPONSE },
     ]);
@@ -2035,8 +2165,10 @@ test("a filled honeypot shows success and never calls the API", {
   await trap.fill("https://spam.example", { force: true });
   await field.fill("bot@example.com");
   await page.getByRole("button", { name: "Notify me" }).click();
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
-  assert.equal(await page.getByRole("button", { name: "Subscribed" }).isDisabled(), true);
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole("button", { name: "Check your inbox" }).isDisabled(), true);
   assert.deepEqual(calls, []);
 });
 
@@ -2061,12 +2193,14 @@ test("a network failure shows an error and recovers", {
   const submit = page.getByRole("button", { name: "Notify me" });
   assert.equal(await submit.isEnabled(), true);
   await submit.click();
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
   assert.equal(calls, 2);
 });
 
 const DUPLICATE_MESSAGE =
-  "That address has signed up before, so we won't send another email. Check your inbox and spam for the first one, or write to hello@codeswhat.com.";
+  "That address has signed up before, so I won't send another email. Check your inbox and spam for the first one, or write to hello@codeswhat.com.";
 
 test("an address already on the list is not told a new email is coming", {
   timeout: 20_000,
@@ -2085,10 +2219,10 @@ test("an address already on the list is not told a new email is coming", {
   const note = page.getByRole("status").filter({ hasText: "signed up before" });
   await note.waitFor({ timeout: 5_000 });
   assert.equal((await note.textContent()).trim(), DUPLICATE_MESSAGE);
-  assert.equal(await page.getByText("Check your inbox to find out").count(), 0);
+  assert.equal(await page.getByText("Almost done").count(), 0);
   const done = page.getByRole("button", { name: "Already signed up" });
   assert.equal(await done.isDisabled(), true, "the form stays finished");
-  assert.equal(await page.getByRole("button", { name: "Subscribed" }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Check your inbox" }).count(), 0);
   assert.equal(await note.getAttribute("data-state"), "success");
   const overflow = await page.evaluate(() => ({
     page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -2139,7 +2273,9 @@ test("a signup request that never answers times out and the form can retry", {
   const submit = page.getByRole("button", { name: "Notify me" });
   assert.equal(await submit.isEnabled(), true);
   await submit.click();
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
   assert.equal(calls, 2);
 });
 
@@ -2229,7 +2365,9 @@ test("a script that loads without Turnstile does not poison the next attempt", {
   // Touching the form starts the first (empty) load, which fails quietly; the
   // submit must fetch the script again instead of reusing the failed load.
   await signup(page);
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
   assert.equal(requests.length, 2, "the failed load was not cached");
 });
 
@@ -2500,7 +2638,9 @@ test("a challenge answered before the 120s wait ends still submits", {
     (value) => window.__turnstile.options[0].callback(value),
     TURNSTILE_DUMMY_RESPONSE,
   );
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
   assert.deepEqual(bodies, [
     { email: "reader@example.com", turnstileResponse: TURNSTILE_DUMMY_RESPONSE },
   ]);
@@ -2536,7 +2676,9 @@ test("a widget that fails to render is rendered again on the next try", {
   await (await signupField(page)).focus();
   await page.waitForFunction(() => window.__turnstile?.options.length === 1);
   await signup(page);
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
   assert.equal(await page.evaluate(() => window.__turnstile.options.length), 2);
 });
 
@@ -2560,7 +2702,9 @@ test("a widget that failed before the visitor submitted is reset and tried again
   await (await signupField(page)).focus();
   await page.waitForFunction(() => window.__turnstile?.errored === true);
   await signup(page);
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
   assert.deepEqual(bodies, [
     { email: "reader@example.com", turnstileResponse: TURNSTILE_DUMMY_RESPONSE },
   ]);
@@ -2623,7 +2767,9 @@ test("an old 120s challenge timer doesn't cancel a newer wait", { timeout: 30_00
   await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
   await page.clock.fastForward(61_000);
   await answer("pass");
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
   assert.equal(calls, 3);
 });
 
@@ -2646,7 +2792,9 @@ test("an answer that expired is never sent", { timeout: 30_000 }, async (t) => {
     await signup(page);
     await page.getByRole("button", { name: "Subscribing..." }).waitFor({ timeout: 5_000 });
     await page.evaluate(() => window.__turnstile.options[0].callback("NEW"));
-    await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+    await page
+      .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+      .waitFor({ timeout: 5_000 });
     assert.deepEqual(sent, ["NEW"], ending);
   }
 });
@@ -2714,7 +2862,9 @@ test("a bot that fills the trap before the page is ready still sends nothing", {
   await trap.fill("https://spam.example", { force: true });
   release();
   await signup(page, "bot@example.com");
-  await page.getByText("Check your inbox to find out what's next").waitFor({ timeout: 5_000 });
+  await page
+    .getByText("Almost done. Check your inbox and click the link to confirm your signup.")
+    .waitFor({ timeout: 5_000 });
   assert.equal(await trap.inputValue(), "https://spam.example");
   assert.deepEqual(calls, []);
 });
@@ -3337,11 +3487,11 @@ test("signup events say what happened, and a recovered form says it's done", {
   assert.equal(signups()[0].properties.error_class, "network");
 
   await page.getByRole("button", { name: "Notify me" }).click();
-  const done = "Thanks. Check your inbox to find out what's next.";
+  const done = "Almost done. Check your inbox and click the link to confirm your signup.";
   const note = page.getByRole("status").filter({ hasText: "Check your inbox" });
   await note.waitFor({ timeout: 5_000 });
   assert.equal((await note.textContent()).trim(), done, "not the server's own message");
-  const subscribed = page.getByRole("button", { name: "Subscribed" });
+  const subscribed = page.getByRole("button", { name: "Check your inbox" });
   assert.equal(await subscribed.isVisible(), true);
   assert.equal(await subscribed.isDisabled(), true);
   assert.equal(await (await signupField(page)).inputValue(), "");
