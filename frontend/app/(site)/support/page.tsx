@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import styles from "@/components/catalogue/catalogue.module.css";
+import { Highlight } from "@/components/catalogue/Highlight";
 import { Supporters } from "@/components/catalogue/Supporters";
 import { SupportLink } from "@/components/catalogue/SupportLink";
 import { BASE_URL, SITE_CONFIG } from "@/lib/site-config";
@@ -55,7 +56,7 @@ export default function SupportPage() {
         <div>
           <p className={styles.eyebrow}>Support</p>
           <h1 id="sup-title" className={`${styles.display} ${styles.displayMid}`}>
-            Feed the <em>specimens.</em>
+            Feed the <Highlight>specimens.</Highlight>
           </h1>
           <p className={styles.lede}>
             Everything given here goes into one shared pool for the open-source projects.{" "}
@@ -78,15 +79,15 @@ export default function SupportPage() {
         <header className={styles.sectionHead}>
           <p className={styles.eyebrow}>One pool</p>
           <h2 id="menu-title" className={styles.h2}>
-            Ways to <em>chip in.</em>
+            Ways to <Highlight>chip in.</Highlight>
           </h2>
           <p className={styles.sectionLede}>
-            GitHub Sponsors is the easiest way to give if you're on GitHub. Not on GitHub? Pay by
-            card through Stripe instead. The tiers match.
+            Sponsor on GitHub or pay by card through Stripe. The tiers match, and it all goes to the
+            same pool.
           </p>
         </header>
         <div className={styles.sponsorBar}>
-          <p>Same tiers, pay through GitHub. It goes to the same pool.</p>
+          <p>Already on GitHub? That's the easiest way.</p>
           <SupportLink
             href={GITHUB_SPONSORS_URL}
             ctaId="sponsors_github"
@@ -98,7 +99,12 @@ export default function SupportPage() {
             <span className={styles.srOnly}> (opens in a new tab)</span>
           </SupportLink>
         </div>
-        <h3 className={styles.subhead}>Not on GitHub? Pay by card</h3>
+        <h3 className={styles.subhead}>Pay by card</h3>
+        <p className={styles.fine}>
+          If your tier puts your name or logo somewhere, email{" "}
+          <a href="mailto:hello@codeswhat.com">hello@codeswhat.com</a> after you pay to say what to
+          use and where.
+        </p>
         <ul className={styles.menu}>
           {tiers.map((tier) => {
             const price = `$${tier.price}`;
@@ -148,7 +154,7 @@ export default function SupportPage() {
         <header className={styles.sectionHead}>
           <p className={styles.eyebrow}>Thank you</p>
           <h2 id="supporters" className={styles.h2}>
-            Supporters<em>.</em>
+            Supporters<Highlight>.</Highlight>
           </h2>
         </header>
         <Supporters />

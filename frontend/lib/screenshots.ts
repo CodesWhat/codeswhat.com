@@ -25,9 +25,9 @@ export const SCREENSHOTS: Partial<Record<string, Screenshot>> = {
     alt: "CareerRat in a terminal, with saved jobs and fit scores on the left and a chat with the agent on the right",
   },
   dilated: {
-    original: { src: "/shots/dilated-c7510316.png", width: 1800 },
-    height: 1240,
-    alt: "Dilated Overview showing that Dilated is idle and automation is paused",
+    original: { src: "/shots/dilated-6274786b.png", width: 2400 },
+    height: 1640,
+    alt: "Dilated's Awake page during a two-hour timer, with 1h 59m left, duration buttons and the timer listed under what's keeping the Mac awake",
   },
   claudeline: {
     original: { src: "/shots/claudeline-13704cd3.png", width: 1460 },

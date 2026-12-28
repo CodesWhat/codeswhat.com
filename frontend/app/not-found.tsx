@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import styles from "@/components/catalogue/catalogue.module.css";
 import { Footer } from "@/components/catalogue/Footer";
+import { Highlight } from "@/components/catalogue/Highlight";
 import { Shell } from "@/components/catalogue/Shell";
 import { SITE_CONFIG } from "@/lib/site-config";
 
@@ -16,7 +17,7 @@ export default function NotFound() {
           <div>
             <p className={styles.eyebrow}>404</p>
             <h1 id="missing-title" className={`${styles.display} ${styles.displayMid}`}>
-              Nothing filed <em>here.</em>
+              Nothing filed <Highlight>here.</Highlight>
             </h1>
             <p className={styles.lede}>
               This page doesn't exist, or it moved. Every project is still in the catalogue.

@@ -15,14 +15,13 @@ Links, `llms.txt` and `.well-known/security.txt`.
 
 ## Open
 
-- [ ] #57, the public-repo security baseline, is partly done. The remaining
-      items are tracked privately.
 - [ ] A blog and client case studies with quotes are still open. The homepage shows two of my own builds, Drydock and Mouthtype.
 
 ## Parked: coherent 3D brand-asset set
 
 Keep the dev-only capture rig for future brand work. The studio routes return
-404 in production. The catalogue and share cards use the same full-resolution WebPs.
+404 in production. The share cards use the full-resolution WebPs. The catalogue
+serves smaller copies made from them.
 
 `frontend/scripts/capture-assets.mjs` and the `/studio/*`
 routes still work. What exists today: `exports/coin/` (light and dark spin WebP)

@@ -35,9 +35,9 @@ export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
   mouthtype: {
     format: "steps",
     excerpt:
-      "1. Download the signed, notarized DMG from [mouthtype.app/download](https://mouthtype.app/download).\n2. Open the DMG, drag Mouthtype to Applications and open it.\n3. Grant Microphone and Accessibility access when prompted. The speech model and a small speech detector download on first launch.\n4. Click an ordinary text field, hold **Fn**, speak, then release.",
+      "1. Download the signed, notarized DMG from [mouthtype.app/download](https://mouthtype.app/download).\n2. Open the DMG, drag Mouthtype to Applications and open it.\n3. Grant Microphone and Accessibility access when prompted. You can go on without Accessibility, and then Mouthtype normally copies your dictation for you to paste with ⌘V. Wait for the speech model and speech detector to finish downloading. Setup shows the progress. You can try a test take in Setup without saving or pasting anything.\n4. Click an ordinary text field, hold **Fn**, speak, then release. Without Accessibility, use the key you picked in Setup (with ⌘, ⌥ or ⌃, or a function key), then press ⌘V.",
     sourceUrl:
-      "https://github.com/CodesWhat/mouthtype/blob/1e95280f981ae8228256069868d9bd25ca462240/README.md#L93-L96",
+      "https://github.com/CodesWhat/mouthtype/blob/af87b712f66dff28a53b0973e0aedc0b1a491eb6/README.md#L93-L96",
   },
   idlescreen: {
     install: "brew install --cask codeswhat/tap/idlescreen",

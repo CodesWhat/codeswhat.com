@@ -1,4 +1,4 @@
-# Vercel Deployment Guide
+# Vercel deployment guide
 
 ## Production deployment
 
@@ -56,7 +56,7 @@ Keep the CSP's allowed third-party origins narrow. The production browser
 regression checks that every page serves the same policy and that scripts and frames
 from unapproved origins are blocked. Cache rules and the `/api` no-store header live in `vercel.json`.
 
-## Environment Variables
+## Environment variables
 
 Add these in your Vercel dashboard under Settings → Environment Variables:
 
@@ -92,7 +92,7 @@ non-production testing, use Cloudflare's test pair (site key
 passes only the dummy response the test site key issues. The script loads when a
 visitor first touches the signup form, not on page load.
 
-### Optional Variables
+### Optional variables
 
 PostHog is configured with three Production-only variables. Leave all three
 unset everywhere else so other environments emit no analytics:
@@ -118,14 +118,11 @@ path and no credentials are accepted. Unknown ids and invalid links are dropped
 with a build warning, and any tier without a link renders as "Opening soon".
 Set `CODESWHAT_SUPPORT_LINKS` before building; changing it needs a new build and deployment.
 
-## Domain Configuration
+## Domain configuration
 
-1. Go to your Vercel project settings
-2. Navigate to "Domains"
-3. Add your domain: `codeswhat.com`
-4. Follow the DNS configuration instructions
+`codeswhat.com` is already attached to the Vercel project. Change it under **Settings → Domains**.
 
-## Build Settings
+## Build settings
 
 Security headers are configured in `next.config.ts`.
 
@@ -135,7 +132,7 @@ The `vercel.json` file includes:
 - Function timeouts
 - Static-asset caching rules
 
-## Features Configured
+## Features configured
 
 - **Security headers** include a content security policy, HSTS, frame denial and content type sniffing prevention. The legacy `X-XSS-Protection` filter is off.
 - **API Caching**: Disabled for `/api/*` routes
@@ -149,19 +146,19 @@ The `vercel.json` file includes:
 
 ## Troubleshooting
 
-### Environment Variables Not Working
+### Environment variables not working
 
 - Ensure variables are added to the correct environment (Production; there are no preview deployments)
 - Redeploy after adding variables
 - Check for typos in variable names
 
-### Build Failures
+### Build failures
 
 - Check build logs in Vercel dashboard
 - Ensure Node.js version matches locally (24.x)
 - Verify all dependencies are in package.json
 
-### Email Signup Not Working
+### Email signup not working
 
 - New contacts are created as `pending` (double opt-in). Double opt-in must be
   enabled on the EmailOctopus list so the confirmation email goes out;

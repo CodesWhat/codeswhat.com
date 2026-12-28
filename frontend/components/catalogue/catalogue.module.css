@@ -191,6 +191,12 @@
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+/* A second line's highlight must not paint over the highlighted letters above it, so they sit on
+   top of every fragment. */
+.display em > span,
+.h2 em > span {
+  position: relative;
+}
 .h2 {
   margin: 0;
   font-family: var(--font-cat-serif), serif;
@@ -462,10 +468,19 @@
   letter-spacing: -0.04em;
   white-space: nowrap;
 }
+/* The highlight's own box stays inside the wordmark's line, clear of the text below. */
+.wordmark em {
+  display: inline-block;
+  line-height: 0.9;
+}
 .fine {
   margin: 12px 0 0;
   font-size: 13px;
   color: var(--muted);
+}
+/* Keeps a note under a subheading off the rule that follows it. */
+.subhead + .fine {
+  margin-bottom: 16px;
 }
 
 /* mobile: services collapse to cards */
@@ -883,6 +898,26 @@
   color: var(--muted);
   margin-right: auto;
 }
+.chip.chipLabel {
+  width: fit-content;
+  margin: 28px 0 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  color: var(--ink);
+}
+/* A row of its own when the licence wraps is as tall as the links' row. */
+.plateFoot .chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.plateLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin-left: auto;
+}
 .plateFoot a {
   display: inline-flex;
   align-items: center;
@@ -991,6 +1026,29 @@
   margin: 0 auto;
   border: 1px solid var(--ink);
   border-radius: 4px;
+}
+.shotFull {
+  display: none;
+}
+/* A phone can't read the capture, so the whole picture opens it. One link: its ::after covers
+   the image. */
+@media (max-width: 590px) {
+  .shotFrame {
+    position: relative;
+  }
+  .shotFull {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 8px;
+    font-size: 15px;
+  }
+  .shotFull::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
 }
 .notesSection {
   padding: 64px 0;
@@ -1289,6 +1347,12 @@
   border-radius: 4px;
   box-shadow: 5px 5px var(--lime);
   margin-bottom: 26px;
+}
+/* Drydock's capture is wider than the frame. Fill it, and lose the app's sidebar rather than
+   the dashboard's right column. */
+.examples img[src^="/shots/drydock-"] {
+  object-fit: cover;
+  object-position: 90% top;
 }
 .examples h3 {
   font: 400 clamp(32px, 3vw, 46px) / 1.06 var(--font-cat-serif);
