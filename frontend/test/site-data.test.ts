@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
+import { shotPath } from "../components/catalogue/shot-path.ts";
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
 import { SCREENSHOTS } from "../lib/screenshots.ts";
 import { SPECIMEN_EXAMPLES } from "../lib/specimen-examples.ts";
@@ -161,5 +163,20 @@ test("every image we ship has a browser cache rule", () => {
       cached.some((source: RegExp) => source.test(file)),
       file,
     );
+  }
+});
+
+test("each screenshot URL carries a version from the file's own bytes", () => {
+  const slugs = Object.entries(SCREENSHOTS)
+    .filter(([, shot]) => !shot?.original)
+    .map(([slug]) => slug);
+  assert.ok(slugs.length > 0);
+  for (const slug of slugs) {
+    for (const width of [800, 1600] as const) {
+      const path = `/shots/${slug}-${width}.webp`;
+      const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+      const version = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+      assert.equal(shotPath(slug, width), `${path}?v=${version}`);
+    }
   }
 });

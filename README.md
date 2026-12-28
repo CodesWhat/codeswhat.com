@@ -88,7 +88,8 @@ A project page is put together from a few files in `frontend/lib/`:
   address. When a project changes what it needs to run, update its line here too.
 - `screenshots.ts` has the screenshot's height and alt text. The images go in
   `frontend/public/shots/` as `<slug>-800.webp` and `<slug>-1600.webp`. Only use ones the
-  project already publishes, with demo data in them. For a single original, set
+  project already publishes, with demo data in them. The page adds a version from each
+  WebP's contents, so replacing a file under the same name is enough. For a single original, set
   `original.src` and `original.width` and let Next serve responsive sizes. Dilated uses
   [the Awake capture](https://github.com/CodesWhat/dilated/blob/6c2b594/docs/screenshots/awake.png)
   unchanged. Refresh its filename with the first eight characters of the Git blob ID
