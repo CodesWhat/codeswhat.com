@@ -93,6 +93,16 @@ test("llms.txt gives each project its links, and leaves out ones it doesn't have
   assert.deepEqual(conga.split("\n").slice(1), [
     `  - Field notes: ${BASE_URL}/projects/conga-crawler`,
   ]);
+  // No site of its own, so the name links to its field notes and there's no Docs line.
+  const claudeline = specimen("claudeline");
+  assert.equal(
+    entry("claudeline"),
+    [
+      `- [claudeline](${BASE_URL}/projects/claudeline): ${claudeline.about} MIT, Bash.`,
+      `  - Field notes: ${BASE_URL}/projects/claudeline`,
+      "  - Repository: https://github.com/CodesWhat/claudeline",
+    ].join("\n"),
+  );
 
   assert.ok(
     text.startsWith(`# CodesWhat\n\n> ${SITE_CONFIG.description}\n\nCodesWhat is Scott Benson`),

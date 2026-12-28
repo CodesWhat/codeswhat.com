@@ -170,4 +170,13 @@ export const PROJECTS: Project[] = [
     status: "All rights reserved · GDScript",
     href: "https://apps.apple.com/app/id6795247827",
   },
+  {
+    slug: "claudeline",
+    name: "claudeline",
+    category: "terminal-app",
+    tagline: "A two-line status line for Claude Code",
+    description:
+      "A two-line status line for Claude Code. It shows context, Git, weekly pace, 5-hour usage and spend.",
+    status: "MIT · Bash",
+  },
 ];

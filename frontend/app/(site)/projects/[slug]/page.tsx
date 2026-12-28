@@ -152,7 +152,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
                 ) : null}
                 {s.repo ? (
                   <a
-                    className={styles.btnLine}
+                    className={s.site ? styles.btnLine : styles.btnLime}
                     href={s.repo}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -186,7 +186,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
         </section>
 
         {shot ? (
-          <div className={styles.shot}>
+          <div className={shot.wideOnly ? `${styles.shot} ${styles.shotWideOnly}` : styles.shot}>
             {shot.original ? (
               <Image
                 src={shot.original.src}
