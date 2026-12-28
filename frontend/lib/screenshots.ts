@@ -2,6 +2,8 @@ type Screenshot = {
   original?: { src: string; width: number };
   height: number;
   alt: string;
+  /** Too wide and short to read on a phone, where the page's text excerpt says the same. */
+  wideOnly?: boolean;
 };
 
 /** Each one is an image its project already publishes, prepared for this site. See public/shots. */
@@ -26,5 +28,11 @@ export const SCREENSHOTS: Partial<Record<string, Screenshot>> = {
     original: { src: "/shots/dilated-c7510316.png", width: 1800 },
     height: 1240,
     alt: "Dilated Overview showing that Dilated is idle and automation is paused",
+  },
+  claudeline: {
+    original: { src: "/shots/claudeline-13704cd3.png", width: 1460 },
+    height: 116,
+    wideOnly: true,
+    alt: "claudeline in a terminal, with context, repo, model and thinking effort on line 1 and context size, weekly pace, 5-hour usage and session time on line 2",
   },
 };

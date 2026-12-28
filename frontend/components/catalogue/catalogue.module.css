@@ -689,13 +689,25 @@
 }
 .figureGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Four across. Half columns let a short last row sit in the middle. */
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 22px 6px;
   align-items: end;
   justify-items: center;
 }
-.figureLink:nth-last-child(2):nth-child(4n + 1) {
-  grid-column: 2;
+.figureLink {
+  grid-column: span 2;
+}
+@media not all and (max-width: 590px) {
+  .figureLink:last-child:nth-child(4n + 1) {
+    grid-column: 4 / span 2;
+  }
+  .figureLink:nth-last-child(2):nth-child(4n + 1) {
+    grid-column: 3 / span 2;
+  }
+  .figureLink:nth-last-child(3):nth-child(4n + 1) {
+    grid-column: 2 / span 2;
+  }
 }
 .figureGrid img {
   max-width: 100%;
@@ -755,6 +767,9 @@
     place-items: center;
     padding: 36px 0;
     border-bottom: 1px solid var(--ink);
+  }
+  .plateNote:nth-child(even) {
+    grid-column: 1 / -1;
   }
 }
 .portrait {
@@ -1301,6 +1316,9 @@
   }
 }
 @media (max-width: 590px) {
+  .shotWideOnly {
+    display: none;
+  }
   .hero {
     padding-top: 30px;
   }
@@ -1308,14 +1326,14 @@
     padding: 20px 8px 14px;
   }
   .figureGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 10px 4px;
   }
-  .figureLink:nth-last-child(2):nth-child(4n + 1) {
-    grid-column: auto;
-  }
   .figureLink:last-child:nth-child(3n + 1) {
-    grid-column: 2;
+    grid-column: 3 / span 2;
+  }
+  .figureLink:nth-last-child(2):nth-child(3n + 1) {
+    grid-column: 2 / span 2;
   }
   .figureCap {
     padding-inline: 8px;

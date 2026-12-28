@@ -271,7 +271,7 @@ test("homepage renders the specimen plates and the theme toggle flips and persis
   await page.goto(baseUrl, { waitUntil: "networkidle" });
 
   assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
-  assert.equal(await page.locator("article[aria-labelledby^='plate-']").count(), 10);
+  assert.equal(await page.locator("article[aria-labelledby^='plate-']").count(), 11);
   assert.ok(
     await page
       .getByRole("img", { name: /Pixel art of a glossy blue toy whale/ })
@@ -288,7 +288,7 @@ test("homepage renders the specimen plates and the theme toggle flips and persis
     1,
   );
 
-  assert.equal(await page.locator("#specimens article h3 + p").count(), 10);
+  assert.equal(await page.locator("#specimens article h3 + p").count(), 11);
   assert.match(await page.locator("#plate-drydock + p").textContent(), /containers need updates/);
   for (const slug of ["drydock", "mouthtype"]) {
     const example = page.locator(`#services a[href="/projects/${slug}"] img`);
@@ -466,7 +466,7 @@ test("the browser picks a sprite with at least one image pixel per screen pixel"
       for (const path of viewport.width === 390 ? paths.slice(0, 2) : paths) {
         await page.goto(`${baseUrl}${path}`);
         const images = await page.locator('img[src^="/sprites/"]').all();
-        assert.equal(images.length, path === "/" ? 21 : 2, path);
+        assert.equal(images.length, path === "/" ? 23 : 2, path);
         for (const image of images) {
           const { url, shown } = await shownSprite(image);
           assert.ok(
@@ -583,7 +583,7 @@ test("catalogue link targets and mono labels remain readable on desktop and mobi
         .getByRole("link", { name: "GitHub (opens in a new tab)", exact: true });
       if (path === "/") {
         const labels = page.locator('figure a[href^="#plate-"] span');
-        assert.equal(await labels.count(), 10);
+        assert.equal(await labels.count(), 11);
         assert.ok(
           await labels.evaluateAll((nodes) =>
             nodes.every(
@@ -752,6 +752,94 @@ test("field notes show attributed README excerpts and leave unsourced examples a
   );
 });
 
+test("claudeline's field notes lead with its repository and show the install command", {
+  timeout: 30_000,
+}, async (t) => {
+  const page = await localPage(t);
+  const background = (name) =>
+    page
+      .getByRole("link", { name, exact: true })
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.goto(`${baseUrl}/projects/drydock`, { waitUntil: "networkidle" });
+  const primary = await background("Visit the site (opens in a new tab)");
+  assert.notEqual(await background("Repository"), primary, "a project with a site keeps it first");
+
+  await page.goto(`${baseUrl}/projects/claudeline`, { waitUntil: "networkidle" });
+  assert.equal(await page.getByRole("link", { name: /Visit the site/ }).count(), 0);
+  assert.equal(await background("Repository"), primary);
+  assert.notEqual(await background("Releases"), primary);
+
+  const { install, excerpt, sourceUrl } = SPECIMEN_EXAMPLES.claudeline;
+  const row = page.locator("dl > div").filter({ hasText: "Specimen in use" });
+  assert.equal(
+    install,
+    "curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/install.sh | bash",
+  );
+  assert.deepEqual(await row.locator("pre code").allTextContents(), [install, excerpt]);
+  assert.equal(
+    await row.getByRole("link", { name: "Read the full README" }).getAttribute("href"),
+    sourceUrl,
+  );
+
+  const shot = page.getByRole("img", { name: SCREENSHOTS.claudeline.alt, exact: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  assert.ok(await shot.isVisible(), "the screenshot shows on a wide screen");
+  await page.setViewportSize({ width: 375, height: 812 });
+  assert.equal(await shot.isVisible(), false, "too small to read on a phone");
+  assert.ok(await row.getByText(excerpt.split("\n")[0]).isVisible(), "the text sample stays");
+
+  await page.goto(`${baseUrl}/projects/dilated`, { waitUntil: "networkidle" });
+  const other = page.getByRole("img", { name: SCREENSHOTS.dilated.alt, exact: true });
+  assert.ok(await other.isVisible(), "other screenshots stay on a phone");
+});
+
+test("an odd item out is centred in the collection and Commissions spans its own row", {
+  timeout: 30_000,
+}, async (t) => {
+  const page = await localPage(t);
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(baseUrl, { waitUntil: "networkidle" });
+    // Layout offsets, because the figure's card is tilted and bounding boxes aren't.
+    const rows = await page.locator('figure a[href^="#plate-"]').evaluateAll((links) => {
+      const grid = links[0].parentElement;
+      const rows = new Map();
+      for (const link of links) {
+        const bottom = link.offsetTop + link.offsetHeight;
+        const left = link.offsetLeft - grid.offsetLeft;
+        if (!rows.has(bottom)) rows.set(bottom, []);
+        rows.get(bottom).push({
+          left,
+          right: grid.offsetWidth - left - link.offsetWidth,
+          width: link.offsetWidth,
+        });
+      }
+      return [...rows.values()];
+    });
+    const columns = width === 1280 ? 4 : 3;
+    assert.equal(rows[0].length, columns, `${width}px`);
+    const last = rows.at(-1);
+    assert.ok(last.length < columns, `${width}px: the last row is short`);
+    assert.ok(Math.abs(last[0].left - last.at(-1).right) <= 1, `${width}px: centred`);
+    assert.ok(Math.abs(last[0].width - rows[0][0].width) <= 1, `${width}px: same item width`);
+    assert.ok(
+      rows[0][0].left <= 1 && rows[0].at(-1).right <= 1,
+      `${width}px: full rows fill the grid`,
+    );
+  }
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const note = page.locator("#specimens ul > li").last();
+  assert.match(await note.textContent(), /Commissions/);
+  const [position, noteWidth, listWidth] = await note.evaluate((li) => [
+    li.parentElement.children.length,
+    li.getBoundingClientRect().width,
+    li.parentElement.getBoundingClientRect().width,
+  ]);
+  assert.equal(position % 2, 0);
+  assert.ok(Math.abs(noteWidth - listWidth) <= 1, `${noteWidth} of ${listWidth}`);
+});
+
 test("field notes say what a project runs on, and leave the row out for a website", {
   timeout: 30_000,
 }, async (t) => {
@@ -796,7 +884,7 @@ test("project screenshots load at the size the page reserved for them", {
 }, async (t) => {
   const page = await localPage(t);
   const shots = Object.entries(SCREENSHOTS);
-  assert.equal(shots.length, 5);
+  assert.equal(shots.length, 6);
   for (const [slug, shot] of shots) {
     await page.goto(`${baseUrl}/projects/${slug}`, { waitUntil: "networkidle" });
     const image = page.getByRole("img", { name: shot.alt, exact: true });

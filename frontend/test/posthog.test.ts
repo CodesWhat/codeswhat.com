@@ -128,6 +128,7 @@ test("route sanitization only returns the finite public route manifest", () => {
     "/projects/systema-machinae",
     "/projects/dilated",
     "/projects/conga-crawler",
+    "/projects/claudeline",
   ]);
   assert.equal(sanitizeRoute("/?utm_source=secret#private"), "/");
   assert.equal(sanitizeRoute("/"), "/");
@@ -327,6 +328,7 @@ test("CTA events are limited to the fixed vocabulary", () => {
     "project_systema-machinae",
     "project_dilated",
     "project_conga-crawler",
+    "project_claudeline",
   ]);
   assert.deepEqual(
     sanitizeEvent({
@@ -556,7 +558,7 @@ test("a CTA event shaped like the browser sends it (no path property) survives t
 
 test("project CTAs need a project_ id with the projects placement", () => {
   const accepted = ALLOWED_CTA_IDS.filter((id) => id.startsWith("project_"));
-  assert.equal(accepted.length, 10);
+  assert.equal(accepted.length, 11);
   for (const ctaId of accepted) {
     assert.ok(
       sanitizeEvent({
