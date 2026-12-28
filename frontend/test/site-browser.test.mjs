@@ -655,7 +655,6 @@ async function assertRenderedMarkdown(row, slug, format, excerpt, install) {
     assert.equal(await body.textContent(), plain(excerpt).replaceAll("\n", " "), slug);
   }
   // innerText, because the claim is about what a visitor sees.
-  // biome-ignore lint/performance/useDomNodeTextContent: visible text
   assert.doesNotMatch(await row.locator("dd").innerText(), /\*\*|\]\(/, `${slug}: no raw Markdown`);
   assert.deepEqual(
     await body.locator("strong").allTextContents(),
@@ -1455,7 +1454,7 @@ test("support page publishes no costs and links Systema's own page", {
   await page.goto(`${baseUrl}/support`, { waitUntil: "networkidle" });
   assert.equal(await page.locator("#where-the-money-goes").count(), 0);
   assert.equal(await page.locator("#tiers").count(), 1);
-  // biome-ignore lint/performance/useDomNodeTextContent: Playwright innerText is visible text only; textContent would include script payloads.
+  // innerText is visible text only; textContent would include script payloads.
   const body = await page.locator("body").innerText();
   for (const text of [
     "PLACEHOLDER",
