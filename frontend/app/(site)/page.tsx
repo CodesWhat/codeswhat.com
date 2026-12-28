@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import styles from "@/components/catalogue/catalogue.module.css";
+import { Highlight } from "@/components/catalogue/Highlight";
 import { Sprite } from "@/components/catalogue/Sprite";
 import { SupportLink } from "@/components/catalogue/SupportLink";
 import { TrackedCtaLink } from "@/components/catalogue/TrackedCtaLink";
@@ -58,7 +59,7 @@ export default function Home() {
         <section className={styles.hero} aria-labelledby="hero-title">
           <p className={styles.eyebrow}>Scott Benson · Independent developer</p>
           <h1 id="hero-title" className={styles.display}>
-            <em>Small, sharp</em> tools
+            <Highlight>Small, sharp</Highlight> tools
             <br /> for developers,
             <br /> home servers
             <br /> and Macs.
@@ -106,7 +107,7 @@ export default function Home() {
           <header className={styles.sectionHead}>
             <p className={styles.eyebrow}>Section I</p>
             <h2 id="specimens-title" className={styles.h2}>
-              The specimens, <em>filed and labelled.</em>
+              The specimens, <Highlight>filed and labelled.</Highlight>
             </h2>
             <p className={styles.sectionLede}>
               {SPECIMENS.length} projects, from Docker tools to an iPhone dungeon crawler. The
@@ -152,22 +153,24 @@ export default function Home() {
                             ? "No longer updated"
                             : `${specimen.license} · ${specimen.language}`}
                       </span>
-                      <Link href={`/projects/${specimen.slug}`}>Field notes</Link>
-                      {specimen.site ? (
-                        <TrackedCtaLink
-                          ctaId={`project_${specimen.slug}`}
-                          placement="projects"
-                          href={specimen.site}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Visit
-                          <span className={styles.srOnly}>
-                            {" "}
-                            {specimen.name} (opens in a new tab)
-                          </span>
-                        </TrackedCtaLink>
-                      ) : null}
+                      <div className={styles.plateLinks}>
+                        <Link href={`/projects/${specimen.slug}`}>Field notes</Link>
+                        {specimen.site ? (
+                          <TrackedCtaLink
+                            ctaId={`project_${specimen.slug}`}
+                            placement="projects"
+                            href={specimen.site}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Visit
+                            <span className={styles.srOnly}>
+                              {" "}
+                              {specimen.name} (opens in a new tab)
+                            </span>
+                          </TrackedCtaLink>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -187,7 +190,7 @@ export default function Home() {
             <div>
               <p className={styles.eyebrow}>Section II</p>
               <h2 id="services-title" className={styles.h2}>
-                Have a project <em>in mind?</em>
+                Have a project <Highlight>in mind?</Highlight>
               </h2>
               <p className={styles.sectionLede}>
                 Here are two of my own projects. They’re good examples of the kind of work you can
@@ -218,7 +221,7 @@ export default function Home() {
                 </p>
                 <h3>{title}</h3>
                 <p>{body}</p>
-                <Link href={`/projects/${slug}`}>Explore {name} ↗</Link>
+                <Link href={`/projects/${slug}`}>Explore {name}</Link>
               </article>
             ))}
           </div>
@@ -250,7 +253,7 @@ export default function Home() {
             <div>
               <p className={styles.eyebrow}>Section III</p>
               <h2 id="upkeep-title" className={`${styles.h2} ${styles.h2Small}`}>
-                Want to support the work? <em>Here's how.</em>
+                Want to support the work? <Highlight>Here's how.</Highlight>
               </h2>
             </div>
             <div>

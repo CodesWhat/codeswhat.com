@@ -39,7 +39,7 @@ const FIELD: Record<string, Field> = {
     temperament: "Notices everything. Will tell you about it.",
     marks: "Glossy sky blue, one eye, and the eye is an X. The X is not a mood.",
     handling:
-      "Self-hosted. Point it at what you're running and it flags outdated or exposed images, then says so.",
+      "Self-hosted. Point it at what you're running and it flags outdated images, then updates them when you say so. Add a scanner to check for vulnerabilities.",
     runsOn: "Docker on amd64 or arm64",
     alt: "Pixel art of a glossy blue toy whale facing left, with a round white eye marked with an X",
     docs: "https://getdrydock.com/docs",
@@ -55,7 +55,7 @@ const FIELD: Record<string, Field> = {
       "Brown and orange, white muzzle, studded collar. Looks friendly until you ask for a port.",
     handling:
       "Sits in front of the Docker socket. You list the requests allowed through and everything else is refused.",
-    runsOn: "Docker on amd64 or arm64",
+    runsOn: "Docker on amd64, arm64 or armv7",
     alt: "Pixel art of a brown toy bulldog facing left with a spiked black collar, a white muzzle and an X for an eye",
     docs: "https://getsockguard.com/docs",
     repo: `${GITHUB_URL}/sockguard`,
@@ -85,7 +85,7 @@ const FIELD: Record<string, Field> = {
       "An MCP server for the Portkey admin API. Manage configs, keys, guardrails and analytics from any MCP client.",
     runsOn: "Node.js 24 or newer",
     alt: "Pixel art of a dark tile with a red-to-blue hexagon holding a chevron, above a white squiggle",
-    docs: `${GITHUB_URL}/portkey-admin-mcp/tree/main/docs`,
+    docs: "https://portkey.codeswhat.com/docs",
     repo: `${GITHUB_URL}/portkey-admin-mcp`,
   },
   mouthtype: {
@@ -129,13 +129,14 @@ const FIELD: Record<string, Field> = {
     repo: `${GITHUB_URL}/careerrat`,
   },
   "systema-machinae": {
-    summary: "See which bots visit a website in a live field guide.",
+    summary: "Watch the bots that visit systemamachinae.com turn into creatures on an island.",
     latin: "Machina recensens",
     habitat: "systemamachinae.com, on a small rented VPS",
     diet: "User-agent strings. Names every bot it meets.",
     temperament: "Counts the visitors who aren't people.",
     marks: "A beige server on two feet with smoke coming off one corner. The smoke is normal.",
-    handling: "A live census of the bots that visit a website, set as a field guide. Lab project.",
+    handling:
+      "A live census of the bots that visit its own site, drawn as creatures on an island. Lab project.",
     alt: "Pixel art of a small beige server tower with two eyes, three rack units and smoke rising from one corner",
   },
   dilated: {
@@ -172,8 +173,9 @@ const FIELD: Record<string, Field> = {
     temperament: "Notices when you're going too fast. Has an arrow for it.",
     marks: "Purple, two white X's for eyes, and a small screen where the mouth should be.",
     handling:
-      "Compares your weekly usage with an even pace through the 7-day window, and an arrow shows which way it's heading. The installer checks SHA-256 hashes before it installs anything.",
-    runsOn: "macOS or Linux, with Bash 3.2 or later, jq and Git",
+      "Compares your weekly usage with an even pace through the 7-day window, and an arrow shows which way it's heading. The installer checks the SHA-256 hash of every file it downloads before it installs anything.",
+    runsOn:
+      "macOS or Linux, with Bash 3.2 or later, jq and Git. The installer also needs curl and Perl.",
     alt: "Pixel art of a purple tile with two white X eyes above a dark screen showing a segmented bar, four rising steps and an arrow",
     repo: `${GITHUB_URL}/claudeline`,
   },

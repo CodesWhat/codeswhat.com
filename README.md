@@ -90,10 +90,11 @@ A project page is put together from a few files in `frontend/lib/`:
   `frontend/public/shots/` as `<slug>-800.webp` and `<slug>-1600.webp`. Only use ones the
   project already publishes, with demo data in them. For a single original, set
   `original.src` and `original.width` and let Next serve responsive sizes. Dilated uses
-  [the Overview capture](https://github.com/CodesWhat/dilated/blob/deee461/docs/screenshots/overview.png)
+  [the Awake capture](https://github.com/CodesWhat/dilated/blob/6c2b594/docs/screenshots/awake.png)
   unchanged. Refresh its filename with the first eight characters of the Git blob ID
-  and update the dimensions and alt text when the capture changes. Keep both older
-  Dilated WebPs for tabs that still need to load the screenshot.
+  and update the dimensions and alt text when the capture changes. The older Dilated
+  images stay for open tabs. Phones also get a link to the full-size file, except for
+  `wideOnly` captures, which they don't show.
 
 The homepage uses the Drydock and Mouthtype screenshots to show how Scott built two of his own tools.
 

@@ -1,4 +1,4 @@
-# Environment Variables
+# Environment variables
 
 The variable reference lives in [frontend/README-VERCEL.md](../frontend/README-VERCEL.md#environment-variables).
 

@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import styles from "@/components/catalogue/catalogue.module.css";
+import { Highlight } from "@/components/catalogue/Highlight";
 import { Sprite } from "@/components/catalogue/Sprite";
 import { SupportLink } from "@/components/catalogue/SupportLink";
 import { TrackedCtaLink } from "@/components/catalogue/TrackedCtaLink";
@@ -122,13 +123,15 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
               Plate {s.no} · {s.kind}
             </p>
             <h1 id="spec-title" className={`${styles.display} ${styles.detailName}`}>
-              <em>{s.name}</em>
+              <Highlight>{s.name}</Highlight>
             </h1>
             <p className={styles.detailLatin}>{s.latin}</p>
             <p className={styles.lede}>{s.about}</p>
             {s.comingSoon ? <p className={styles.chip}>Coming soon</p> : null}
-            {s.retired ? <p className={styles.chip}>No longer updated</p> : null}
-            <ul className={styles.metaRow} aria-label="License and language">
+            {s.retired ? (
+              <p className={`${styles.chip} ${styles.chipLabel}`}>No longer updated</p>
+            ) : null}
+            <ul className={styles.metaRow} aria-label="License, language and type">
               <li>{s.license}</li>
               <li>{s.language}</li>
               <li>{s.kind}</li>
@@ -158,6 +161,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
                     rel="noopener noreferrer"
                   >
                     Repository
+                    <span className={styles.srOnly}> (opens in a new tab)</span>
                   </a>
                 ) : null}
                 {s.repo ? (
@@ -168,6 +172,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
                     rel="noopener noreferrer"
                   >
                     Releases
+                    <span className={styles.srOnly}> (opens in a new tab)</span>
                   </a>
                 ) : null}
                 {s.docs ? (
@@ -178,6 +183,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
                     rel="noopener noreferrer"
                   >
                     Docs
+                    <span className={styles.srOnly}> (opens in a new tab)</span>
                   </a>
                 ) : null}
               </div>
@@ -187,28 +193,41 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
 
         {shot ? (
           <div className={shot.wideOnly ? `${styles.shot} ${styles.shotWideOnly}` : styles.shot}>
-            {shot.original ? (
-              <Image
-                src={shot.original.src}
-                width={shot.original.width}
-                height={shot.height}
-                alt={shot.alt}
-                sizes="(min-width: 1080px) 1000px, 100vw"
-              />
-            ) : (
-              // biome-ignore lint/performance/noImgElement: both responsive WebPs are prebuilt
-              <img
-                src={`/shots/${s.slug}-1600.webp`}
-                srcSet={`/shots/${s.slug}-800.webp 800w, /shots/${s.slug}-1600.webp 1600w`}
-                // Phones get 60vw, not 100vw, so a 3x screen takes the 800px file. That's still 2x.
-                sizes="(min-width: 1080px) 1000px, (max-width: 600px) 60vw, 100vw"
-                width={1600}
-                height={shot.height}
-                alt={shot.alt}
-                loading="lazy"
-                decoding="async"
-              />
-            )}
+            <div className={styles.shotFrame}>
+              {shot.original ? (
+                <Image
+                  src={shot.original.src}
+                  width={shot.original.width}
+                  height={shot.height}
+                  alt={shot.alt}
+                  sizes="(min-width: 1080px) 1000px, 100vw"
+                />
+              ) : (
+                // biome-ignore lint/performance/noImgElement: both responsive WebPs are prebuilt
+                <img
+                  src={`/shots/${s.slug}-1600.webp`}
+                  srcSet={`/shots/${s.slug}-800.webp 800w, /shots/${s.slug}-1600.webp 1600w`}
+                  // Phones get 60vw, not 100vw, so a 3x screen takes the 800px file. That's still 2x.
+                  sizes="(min-width: 1080px) 1000px, (max-width: 600px) 60vw, 100vw"
+                  width={1600}
+                  height={shot.height}
+                  alt={shot.alt}
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
+              {shot.wideOnly ? null : (
+                <a
+                  className={styles.shotFull}
+                  href={shot.original?.src ?? `/shots/${s.slug}-1600.webp`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open full size
+                  <span className={styles.srOnly}> (opens in a new tab)</span>
+                </a>
+              )}
+            </div>
           </div>
         ) : null}
 
@@ -216,7 +235,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
           <header>
             <p className={styles.eyebrow}>Field notes</p>
             <h2 id="notes-title" className={styles.h2}>
-              What to <em>look for.</em>
+              What to <Highlight>look for.</Highlight>
             </h2>
           </header>
           <dl className={styles.specs}>

@@ -1,4 +1,4 @@
-# Frontend Documentation
+# Frontend documentation
 
 This folder contains development documentation for the CodesWhat frontend.
 
@@ -8,9 +8,9 @@ This folder contains development documentation for the CodesWhat frontend.
 - **[SEO and analytics](SEO.md)** - What's set up and where it lives
 - **[Roadmap](../ROADMAP.md)** - Open ideas for the site
 
-## Quick Links
+## Quick links
 
-### Most Used Commands
+### Most used commands
 
 Run npm commands from `frontend/`.
 

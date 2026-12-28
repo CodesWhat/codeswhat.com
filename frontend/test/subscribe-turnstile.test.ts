@@ -84,7 +84,7 @@ function subscribe(body: unknown, headers: Record<string, string> = {}) {
 const good = { email: "someone@example.com", turnstileResponse: "XXXX.DUMMY.TOKEN.XXXX" };
 const DUPLICATE_BODY = {
   message:
-    "That address has signed up before, so we won't send another email. Check your inbox and spam for the first one, or write to hello@codeswhat.com.",
+    "That address has signed up before, so I won't send another email. Check your inbox and spam for the first one, or write to hello@codeswhat.com.",
   duplicate: true,
 };
 const siteverifyCalls = () => calls.filter((c) => c.url === SITEVERIFY);
@@ -606,7 +606,9 @@ test("success and duplicate responses carry their messages", async (t) => {
   muteErrors(t);
   const ok = await subscribe(good);
   assert.equal(ok.status, 200);
-  assert.deepEqual(await ok.json(), { message: "What's next? Check your inbox to find out 👀" });
+  assert.deepEqual(await ok.json(), {
+    message: "Almost done. Check your inbox and click the link to confirm your signup.",
+  });
   octopusReply = async () => json({ title: "Conflict" }, 409);
   const duplicate = await subscribe(good);
   assert.equal(duplicate.status, 200);
