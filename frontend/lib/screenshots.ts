@@ -13,8 +13,8 @@ export const SCREENSHOTS: Partial<Record<string, Screenshot>> = {
     alt: "Drydock's dashboard, with 15 containers, five updates waiting and a security overview",
   },
   mouthtype: {
-    height: 1102,
-    alt: "Mouthtype's home window, listing the day's dictated text and the app each piece went to",
+    height: 1008,
+    alt: "Mouthtype's Home window, listing recent dictated text and the app each piece went to, beside this week's word count and day streak",
   },
   idlescreen: {
     height: 1000,
