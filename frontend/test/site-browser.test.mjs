@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { chromium, firefox, webkit } from "playwright-core";
 import sharp from "sharp";
+import { shotPath } from "../components/catalogue/shot-path.ts";
 import { spritePath, spriteWidths } from "../components/catalogue/sprite-paths.ts";
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
 import { SCREENSHOTS } from "../lib/screenshots.ts";
@@ -300,6 +301,7 @@ test("homepage renders the specimen plates and the theme toggle flips and persis
     );
     await example.evaluate((img) => img.decode());
     assert.equal(await example.getAttribute("alt"), SCREENSHOTS[slug].alt);
+    assert.equal(await example.getAttribute("src"), shotPath(slug, 800));
   }
   const theme = () => page.locator("html").getAttribute("data-theme");
   const initial = await theme();
@@ -899,6 +901,11 @@ test("project screenshots load at the size the page reserved for them", {
       img.naturalWidth / img.naturalHeight,
     ]);
     assert.ok(Math.abs(reserved / actual - 1) < 0.01, `${slug}: ${reserved} vs ${actual}`);
+    if (!shot.original) {
+      const [small, large] = [shotPath(slug, 800), shotPath(slug, 1600)];
+      assert.equal(await image.getAttribute("src"), large, slug);
+      assert.equal(await image.getAttribute("srcset"), `${small} 800w, ${large} 1600w`, slug);
+    }
   }
   await page.goto(`${baseUrl}/projects/sockguard`, { waitUntil: "networkidle" });
   assert.equal(await page.locator('img[src^="/shots/"]').count(), 0);
@@ -1470,7 +1477,7 @@ test("Drydock's homepage thumbnail fills its frame and Mouthtype's is left alone
   await page.addStyleTag({
     content: `article img[src^="/shots/"] { background: rgb(${MARKER}) !important; }`,
   });
-  const drydock = page.locator('article img[src="/shots/drydock-800.webp"]');
+  const drydock = page.locator(`article img[src="${shotPath("drydock", 800)}"]`);
   await drydock.scrollIntoViewIfNeeded();
   // WebKit rejects decode() while a lazy image is still starting its load.
   await page.waitForFunction(
@@ -1493,7 +1500,7 @@ test("Drydock's homepage thumbnail fills its frame and Mouthtype's is left alone
   assert.equal(bare, 0, `${bare} pixels of the frame show around Drydock's picture`);
   const fit = (img) => [getComputedStyle(img).objectFit, getComputedStyle(img).objectPosition];
   assert.deepEqual(await drydock.evaluate(fit), ["cover", "90% 0%"]);
-  const mouthtype = page.locator('article img[src="/shots/mouthtype-800.webp"]');
+  const mouthtype = page.locator(`article img[src="${shotPath("mouthtype", 800)}"]`);
   assert.deepEqual(await mouthtype.evaluate(fit), ["contain", "50% 50%"]);
 });
 
@@ -1522,6 +1529,7 @@ test("on a phone each project screenshot links to its full-size file", {
     assert.equal(await link.getAttribute("target"), "_blank", slug);
     assert.equal(await link.getAttribute("rel"), "noopener noreferrer", slug);
     const href = await link.getAttribute("href");
+    if (!shot.original) assert.equal(href, shotPath(slug, 1600), slug);
     const file = await fetch(new URL(href, baseUrl), { signal: AbortSignal.timeout(5000) });
     assert.equal(file.status, 200, `${slug}: ${href}`);
     assert.match(file.headers.get("content-type"), /^image\//, `${slug}: ${href}`);

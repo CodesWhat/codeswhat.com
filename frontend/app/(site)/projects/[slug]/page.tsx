@@ -6,6 +6,7 @@ import styles from "@/components/catalogue/catalogue.module.css";
 import { Highlight } from "@/components/catalogue/Highlight";
 import { Sprite } from "@/components/catalogue/Sprite";
 import { SupportLink } from "@/components/catalogue/SupportLink";
+import { shotPath } from "@/components/catalogue/shot-path";
 import { TrackedCtaLink } from "@/components/catalogue/TrackedCtaLink";
 import { type ExcerptPart, excerptParagraph, excerptSteps } from "@/lib/excerpt-markdown";
 import { projectDescription, projectTitle } from "@/lib/project-meta";
@@ -205,8 +206,8 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
               ) : (
                 // biome-ignore lint/performance/noImgElement: both responsive WebPs are prebuilt
                 <img
-                  src={`/shots/${s.slug}-1600.webp`}
-                  srcSet={`/shots/${s.slug}-800.webp 800w, /shots/${s.slug}-1600.webp 1600w`}
+                  src={shotPath(s.slug, 1600)}
+                  srcSet={`${shotPath(s.slug, 800)} 800w, ${shotPath(s.slug, 1600)} 1600w`}
                   // Phones get 60vw, not 100vw, so a 3x screen takes the 800px file. That's still 2x.
                   sizes="(min-width: 1080px) 1000px, (max-width: 600px) 60vw, 100vw"
                   width={1600}
@@ -219,7 +220,7 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
               {shot.wideOnly ? null : (
                 <a
                   className={styles.shotFull}
-                  href={shot.original?.src ?? `/shots/${s.slug}-1600.webp`}
+                  href={shot.original?.src ?? shotPath(s.slug, 1600)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
