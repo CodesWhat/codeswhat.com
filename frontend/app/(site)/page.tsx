@@ -4,6 +4,7 @@ import styles from "@/components/catalogue/catalogue.module.css";
 import { Highlight } from "@/components/catalogue/Highlight";
 import { Sprite } from "@/components/catalogue/Sprite";
 import { SupportLink } from "@/components/catalogue/SupportLink";
+import { shotPath } from "@/components/catalogue/shot-path";
 import { TrackedCtaLink } from "@/components/catalogue/TrackedCtaLink";
 import { homepageJsonLd, serializeJsonLd } from "@/lib/project-schema";
 import { SCREENSHOTS } from "@/lib/screenshots";
@@ -208,7 +209,7 @@ export default function Home() {
                 <Link href={`/projects/${slug}`}>
                   {/* biome-ignore lint/performance/noImgElement: the screenshots are already sized WebP files */}
                   <img
-                    src={`/shots/${slug}-800.webp`}
+                    src={shotPath(slug, 800)}
                     alt={SCREENSHOTS[slug]?.alt ?? name}
                     loading="lazy"
                     decoding="async"
