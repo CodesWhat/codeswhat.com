@@ -93,7 +93,8 @@ A project page is put together from a few files in `frontend/lib/`:
   [the Awake capture](https://github.com/CodesWhat/dilated/blob/6c2b594/docs/screenshots/awake.png)
   unchanged. Refresh its filename with the first eight characters of the Git blob ID
   and update the dimensions and alt text when the capture changes. The older Dilated
-  images stay for open tabs.
+  images stay for open tabs. Phones also get a link to the full-size file, except for
+  `wideOnly` captures, which they don't show.
 
 The homepage uses the Drydock and Mouthtype screenshots to show how Scott built two of his own tools.
 

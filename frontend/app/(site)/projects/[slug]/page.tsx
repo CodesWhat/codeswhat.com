@@ -128,7 +128,9 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
             <p className={styles.detailLatin}>{s.latin}</p>
             <p className={styles.lede}>{s.about}</p>
             {s.comingSoon ? <p className={styles.chip}>Coming soon</p> : null}
-            {s.retired ? <p className={styles.chip}>No longer updated</p> : null}
+            {s.retired ? (
+              <p className={`${styles.chip} ${styles.chipLabel}`}>No longer updated</p>
+            ) : null}
             <ul className={styles.metaRow} aria-label="License, language and type">
               <li>{s.license}</li>
               <li>{s.language}</li>
@@ -191,28 +193,41 @@ export default async function SpecimenPage({ params }: { params: Promise<{ slug:
 
         {shot ? (
           <div className={shot.wideOnly ? `${styles.shot} ${styles.shotWideOnly}` : styles.shot}>
-            {shot.original ? (
-              <Image
-                src={shot.original.src}
-                width={shot.original.width}
-                height={shot.height}
-                alt={shot.alt}
-                sizes="(min-width: 1080px) 1000px, 100vw"
-              />
-            ) : (
-              // biome-ignore lint/performance/noImgElement: both responsive WebPs are prebuilt
-              <img
-                src={`/shots/${s.slug}-1600.webp`}
-                srcSet={`/shots/${s.slug}-800.webp 800w, /shots/${s.slug}-1600.webp 1600w`}
-                // Phones get 60vw, not 100vw, so a 3x screen takes the 800px file. That's still 2x.
-                sizes="(min-width: 1080px) 1000px, (max-width: 600px) 60vw, 100vw"
-                width={1600}
-                height={shot.height}
-                alt={shot.alt}
-                loading="lazy"
-                decoding="async"
-              />
-            )}
+            <div className={styles.shotFrame}>
+              {shot.original ? (
+                <Image
+                  src={shot.original.src}
+                  width={shot.original.width}
+                  height={shot.height}
+                  alt={shot.alt}
+                  sizes="(min-width: 1080px) 1000px, 100vw"
+                />
+              ) : (
+                // biome-ignore lint/performance/noImgElement: both responsive WebPs are prebuilt
+                <img
+                  src={`/shots/${s.slug}-1600.webp`}
+                  srcSet={`/shots/${s.slug}-800.webp 800w, /shots/${s.slug}-1600.webp 1600w`}
+                  // Phones get 60vw, not 100vw, so a 3x screen takes the 800px file. That's still 2x.
+                  sizes="(min-width: 1080px) 1000px, (max-width: 600px) 60vw, 100vw"
+                  width={1600}
+                  height={shot.height}
+                  alt={shot.alt}
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
+              {shot.wideOnly ? null : (
+                <a
+                  className={styles.shotFull}
+                  href={shot.original?.src ?? `/shots/${s.slug}-1600.webp`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open full size
+                  <span className={styles.srOnly}> (opens in a new tab)</span>
+                </a>
+              )}
+            </div>
           </div>
         ) : null}
 

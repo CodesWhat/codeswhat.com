@@ -1391,7 +1391,8 @@ test("a wrapped heading highlight doesn't paint over the line above", {
       await page.goto(`${baseUrl}/projects/${slug}`);
       await page.evaluate(() => document.fonts.ready.then(() => {}));
       await page.addStyleTag({
-        content: `h1, h1 * { -webkit-text-fill-color: rgb(${MARKER}) !important; }`,
+        // Whether these names wrap at a given width depends on the platform's fonts, so force it.
+        content: `h1 { width: min-content !important; } h1, h1 * { -webkit-text-fill-color: rgb(${MARKER}) !important; }`,
       });
       const { lines, clip } = await page.locator("h1").evaluate((h1) => {
         h1.scrollIntoView({ block: "center" });
@@ -1409,7 +1410,7 @@ test("a wrapped heading highlight doesn't paint over the line above", {
           },
         };
       });
-      assert.ok(lines > 1, `${where}: the heading no longer wraps`);
+      assert.ok(lines > 1, `${where}: the heading did not wrap`);
       const pixels = async () =>
         sharp(await page.screenshot({ clip }))
           .ensureAlpha()
@@ -1456,6 +1457,161 @@ test("plate footers keep their links on the right, even when the licence wraps",
       // 6px is the footer's own right padding.
       assert.ok(Math.abs(right - 6) <= 1, `${name} ${width}px: links ${right}px from the right`);
       assert.ok(above >= 10, `${name} ${width}px: ${above}px between the rule and the licence`);
+    }
+  }
+});
+
+test("Drydock's homepage thumbnail fills its frame and Mouthtype's is left alone", {
+  timeout: 30_000,
+}, async (t) => {
+  const page = await auditPage(t, "light", 1360);
+  await page.goto(baseUrl);
+  // The panel behind a thumbnail is close to Drydock's own grey, so paint it to show any band.
+  await page.addStyleTag({
+    content: `article img[src^="/shots/"] { background: rgb(${MARKER}) !important; }`,
+  });
+  const drydock = page.locator('article img[src="/shots/drydock-800.webp"]');
+  await drydock.scrollIntoViewIfNeeded();
+  // WebKit rejects decode() while a lazy image is still starting its load.
+  await page.waitForFunction(
+    (img) => img.complete && img.naturalWidth,
+    await drydock.elementHandle(),
+  );
+  const { data, info } = await sharp(await drydock.screenshot())
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  // The outer 3px are the border and, in Firefox, a sub-pixel seam under it. A band is far taller.
+  const edge = 3;
+  let bare = 0;
+  for (let y = edge; y < info.height - edge; y += 1) {
+    for (let x = edge; x < info.width - edge; x += 1) {
+      const at = (y * info.width + x) * 4;
+      if (data[at] > 240 && data[at + 1] < 15 && data[at + 2] > 240) bare += 1;
+    }
+  }
+  assert.equal(bare, 0, `${bare} pixels of the frame show around Drydock's picture`);
+  const fit = (img) => [getComputedStyle(img).objectFit, getComputedStyle(img).objectPosition];
+  assert.deepEqual(await drydock.evaluate(fit), ["cover", "90% 0%"]);
+  const mouthtype = page.locator('article img[src="/shots/mouthtype-800.webp"]');
+  assert.deepEqual(await mouthtype.evaluate(fit), ["contain", "50% 50%"]);
+});
+
+const FULL_SIZE = "Open full size (opens in a new tab)";
+
+// The captures can't be read at phone width, so each one opens the full-size file.
+test("on a phone each project screenshot links to its full-size file", {
+  timeout: 90_000,
+}, async (t) => {
+  const page = await auditPage(t, "light", 390);
+  await turnstilePage(t, "withhold", page);
+  const key = await linkTabKey(page);
+  assert.ok(key, `${engineName}: neither Tab nor Alt+Tab moves focus to a link`);
+  let linked = 0;
+  for (const slug of PROJECT_SLUGS) {
+    const shot = SCREENSHOTS[slug];
+    await page.goto(`${baseUrl}/projects/${slug}`);
+    const link = page.getByRole("link", { name: FULL_SIZE, exact: true });
+    if (!shot || shot.wideOnly) {
+      assert.equal(await page.locator("main a", { hasText: "Open full size" }).count(), 0, slug);
+      continue;
+    }
+    linked += 1;
+    assert.equal(await link.count(), 1, slug);
+    assert.ok((await link.boundingBox()).height >= 44, `${slug}: too short to tap`);
+    assert.equal(await link.getAttribute("target"), "_blank", slug);
+    assert.equal(await link.getAttribute("rel"), "noopener noreferrer", slug);
+    const href = await link.getAttribute("href");
+    const file = await fetch(new URL(href, baseUrl), { signal: AbortSignal.timeout(5000) });
+    assert.equal(file.status, 200, `${slug}: ${href}`);
+    assert.match(file.headers.get("content-type"), /^image\//, `${slug}: ${href}`);
+    const tapped = await page.getByRole("img", { name: shot.alt, exact: true }).evaluate((img) => {
+      img.scrollIntoView({ block: "center" });
+      const r = img.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return hit.closest("a")?.getAttribute("href");
+    });
+    assert.equal(tapped, href, `${slug}: tapping the picture misses the link`);
+
+    // Reached by keyboard, the ring goes round the words under the picture.
+    await page.locator("button:enabled", { hasText: "Notify me" }).waitFor();
+    const focused = () => link.evaluate((a) => a === document.activeElement);
+    for (let press = 0; press < 40 && !(await focused()); press += 1) {
+      await page.keyboard.press(key);
+    }
+    assert.ok(await focused(), `${slug}: the keyboard never reached the link`);
+    const ring = await link.evaluate((a) => {
+      const style = getComputedStyle(a);
+      const reach = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+      const r = a.getBoundingClientRect();
+      const picture = a.parentElement.querySelector("img").getBoundingClientRect();
+      return {
+        style: style.outlineStyle,
+        width: Number.parseFloat(style.outlineWidth),
+        inside: r.left - reach >= 0 && r.right + reach <= innerWidth,
+        clear: r.top - reach >= picture.bottom,
+      };
+    });
+    assert.deepEqual(ring, { style: "solid", width: 2, inside: true, clear: true }, slug);
+  }
+  assert.equal(linked, 5);
+});
+
+test("a wide screen has no full-size link to see or tab to", {
+  timeout: 30_000,
+}, async (t) => {
+  const page = await auditPage(t, "light", 1280);
+  await page.goto(`${baseUrl}/projects/careerrat`);
+  const link = page.locator("main a", { hasText: "Open full size" });
+  assert.equal(await link.count(), 1);
+  assert.equal(await link.isVisible(), false);
+  assert.equal(
+    await link.evaluate((a) => {
+      a.focus();
+      return a === document.activeElement;
+    }),
+    false,
+  );
+});
+
+test("a retired project's notice is a bordered label in the main text colour", {
+  timeout: 60_000,
+}, async (t) => {
+  for (const colorScheme of ["light", "dark"]) {
+    const page = await auditPage(t, colorScheme, 390);
+    for (const slug of PROJECT_SLUGS) {
+      await page.goto(`${baseUrl}/projects/${slug}`);
+      const label = page.locator("main").getByText("No longer updated", { exact: true });
+      assert.equal(await label.count(), slug === "careerrat" ? 1 : 0, `${colorScheme} ${slug}`);
+      if (slug !== "careerrat") continue;
+      const look = await label.evaluate((p) => {
+        const style = getComputedStyle(p);
+        let under = p;
+        while (getComputedStyle(under).backgroundColor === "rgba(0, 0, 0, 0)") {
+          under = under.parentElement;
+        }
+        return {
+          color: style.color,
+          main: getComputedStyle(p.closest("main")).color,
+          border: [style.borderTopStyle, style.borderTopWidth],
+          borderColor: style.borderTopColor,
+          paper: getComputedStyle(under).backgroundColor,
+        };
+      });
+      assert.equal(look.color, look.main, `${colorScheme}: not the main text colour`);
+      assert.deepEqual(look.border, ["solid", "1px"], colorScheme);
+      const paper = look.paper
+        .match(/[\d.]+/g)
+        .slice(0, 3)
+        .map(Number);
+      // 4.5:1 for the words, and WCAG 1.4.11's 3:1 for the line round them.
+      for (const [color, needs] of [
+        [look.color, 4.5],
+        [look.borderColor, 3],
+      ]) {
+        const { ratio } = worstContrast({ color, opacity: 1 }, [paper]);
+        assert.ok(ratio >= needs, `${colorScheme}: ${ratio.toFixed(2)}:1, needs ${needs}`);
+      }
     }
   }
 });
