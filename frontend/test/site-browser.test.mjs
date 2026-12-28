@@ -1083,8 +1083,9 @@ for (const [colorScheme, width] of [
 
 // One page to navigate from path to path. bypassCSP only lets the tests inject
 // into it, and nothing but the local server is reachable.
-async function auditPage(t, colorScheme, width) {
+async function auditPage(t, colorScheme, width, options = {}) {
   const context = await browser.newContext({
+    ...options,
     bypassCSP: true,
     colorScheme,
     reducedMotion: "reduce",
@@ -1196,6 +1197,9 @@ async function glyphBackgrounds({ marked, hidden, marker }) {
   const [over, under] = [await pixels(marked), await pixels(hidden)];
   const colors = new Set();
   let glyphs = 0;
+  // Just past the rightmost glyph pixel, from the screenshot's left edge.
+  let right = 0;
+  const image = new DataView(Uint8Array.from(atob(marked), (c) => c.charCodeAt(0)).buffer);
   for (let at = 0; at < under.length; at += 4) {
     let moved = 0;
     let full = 0;
@@ -1207,10 +1211,13 @@ async function glyphBackgrounds({ marked, hidden, marker }) {
     if (full < 10_000) throw new Error("a background is too close to the marker colour");
     if (moved / full < 0.5) continue;
     glyphs += 1;
+    // A PNG keeps its width in bytes 16 to 19.
+    right = Math.max(right, ((at / 4) % image.getUint32(16)) + 1);
     colors.add((under[at] << 16) | (under[at + 1] << 8) | under[at + 2]);
   }
   return {
     glyphs,
+    right,
     colors: [...colors].map((value) => [value >> 16, (value >> 8) & 255, value & 255]),
   };
 }
@@ -1298,6 +1305,35 @@ for (const [colorScheme, width] of [
   });
 }
 
+// In the dark theme the highlighted words are dark ink, so whatever reaches past
+// the highlight is lost against the page.
+test("the heading highlight reaches past its last glyph", { timeout: 30_000 }, async (t) => {
+  for (const width of [375, 1280]) {
+    const page = await auditPage(t, "dark", width, { deviceScaleFactor: 4 });
+    await page.goto(`${baseUrl}/projects/portwing`);
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+    await page.addStyleTag({ content: HIDE_TEXT + MARK_TEXT });
+    await page.locator("h1 em").evaluate((element) => {
+      window.__found = [element];
+    });
+    const clip = await page.evaluate(markText, 0);
+    const marked = await page.screenshot({ clip });
+    const edge = await page.locator("h1 em").evaluate((element) => {
+      delete element.dataset.a11yMark;
+      return element.getBoundingClientRect().right;
+    });
+    const hidden = await page.screenshot({ clip });
+    const { glyphs, right } = await page.evaluate(glyphBackgrounds, {
+      marked: marked.toString("base64"),
+      hidden: hidden.toString("base64"),
+      marker: MARKER,
+    });
+    assert.ok(glyphs > 0, `${width}px: no glyph pixels found`);
+    const overhang = clip.x + right / 4 - edge;
+    assert.ok(overhang <= 0, `${width}px: the heading sticks out ${overhang.toFixed(2)}px`);
+  }
+});
+
 // WebKit on macOS only Tabs to links with Alt held. Ask a bare page which key
 // reaches a link here, so a fault in the site can't change the answer.
 async function linkTabKey(page) {
@@ -1351,17 +1387,46 @@ function startWalk() {
         r.bottom > 0 &&
         r.top < innerHeight,
     );
-  const controls = [...document.querySelectorAll("a[href], button, input, summary")].filter(
-    (element) => !element.disabled && element.type !== "hidden" && !hidden(element),
+  const controls = [
+    ...document.querySelectorAll(
+      'a[href], button, input, summary, select, textarea, [tabindex]:not(iframe), [contenteditable]:not([contenteditable="false"])',
+    ),
+  ].filter(
+    (element) =>
+      !element.disabled &&
+      element.type !== "hidden" &&
+      !(element.getAttribute("tabindex") < 0) &&
+      !hidden(element),
   );
   const atRest = new Map([...document.querySelectorAll("*")].map((el) => [el, look(el)]));
-  window.__walk = { look, name, hidden, onScreen, controls, atRest, stops: [] };
+  const walk = { look, name, hidden, onScreen, controls, atRest, stops: [] };
+  window.__walk = walk;
+  // Note whether a script had a hand in the latest Tab press.
+  addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Tab") Object.assign(walk, { press: event, held: true, called: false });
+    },
+    true,
+  );
+  addEventListener(
+    "keyup",
+    () => {
+      walk.held = false;
+    },
+    true,
+  );
+  const { focus } = HTMLElement.prototype;
+  HTMLElement.prototype.focus = function (...args) {
+    if (walk.held) walk.called = true;
+    return focus.apply(this, args);
+  };
   return controls.length;
 }
 
 // What has focus now, or null once focus has left the page.
 function readStop() {
-  const { look, name, hidden, controls, atRest, stops } = window.__walk;
+  const { look, name, hidden, controls, atRest, stops, press, called } = window.__walk;
   const element = document.activeElement;
   if (!element || element === document.body || element === document.documentElement) return null;
   const previous = stops.at(-1);
@@ -1370,6 +1435,24 @@ function readStop() {
   const box = element.getBoundingClientRect();
   const now = look(element);
   const before = atRest.get(element);
+  // The ring and what it's drawn on, as opaque colours: an inset ring sits on the
+  // element, any other on what's behind it.
+  const ringColors = () => {
+    const style = getComputedStyle(element);
+    const layers = [];
+    const inset = Number.parseFloat(style.outlineOffset) < 0;
+    for (let at = inset ? element : element.parentElement; at; at = at.parentElement)
+      layers.unshift(getComputedStyle(at).backgroundColor);
+    const context = document.createElement("canvas").getContext("2d");
+    const paint = (color) => {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    };
+    let surface = paint("#fff");
+    for (const layer of layers) surface = paint(layer);
+    return { surface, color: paint(style.outlineColor) };
+  };
   return {
     name: name(element),
     seen,
@@ -1381,7 +1464,9 @@ function readStop() {
     hidden: hidden(element) || box.width <= 1 || box.height <= 1,
     honeypot: element.matches('input[name="website"]'),
     skipLink: element.matches('a[href="#main"]'),
-    indicator: (now.painted && now.outline !== before?.outline) || now.rest !== before?.rest,
+    ring: now.painted && now.outline !== before?.outline ? ringColors() : null,
+    restyled: now.rest !== before?.rest,
+    scripted: Boolean(press?.defaultPrevented || called),
   };
 }
 
@@ -1391,10 +1476,17 @@ async function openForKeyboard(page, path) {
   await page.locator("button:enabled", { hasText: "Notify me" }).waitFor();
 }
 
+// WCAG 1.4.11 asks 3:1 of a focus ring against what's next to it.
+function ringShows({ color, surface }) {
+  return worstContrast({ color: `rgb(${color})`, opacity: 1 }, [surface]).ratio >= 3;
+}
+
 // Tabs through one page and returns everything that's wrong with the trip.
-async function walkPage(page, path, key) {
+// `fault` breaks the page before the walk, to show the walk notices.
+async function walkPage(page, path, key, fault) {
   const problems = [];
   await openForKeyboard(page, path);
+  await fault?.(page);
   assert.equal(await page.locator('input[name="website"]').count(), 1, `${path}: the honeypot`);
   const controls = await page.evaluate(startWalk);
   const stops = [];
@@ -1403,6 +1495,10 @@ async function walkPage(page, path, key) {
   for (let press = 0; press < cap; press += 1) {
     await page.keyboard.press(key);
     const stop = await page.evaluate(readStop);
+    // The browser wraps to the top by itself; a script doing it traps the keyboard.
+    if (stop?.seen === 0 && stop.scripted) {
+      problems.push(`a script sent focus from ${stops.at(-1).name} back to ${stop.name}`);
+    }
     if (stop === null || stop.seen === 0) break;
     // Firefox sometimes spends one Tab after the last control on its own toolbar,
     // and the page still reports that control as focused.
@@ -1440,7 +1536,9 @@ async function walkPage(page, path, key) {
     if (stop.honeypot) problems.push("the honeypot was focused");
     if (stop.hidden) problems.push(`hidden element focused: ${stop.name}`);
     if (stop.backwards) problems.push(`out of DOM order: ${stop.name}`);
-    if (!stop.indicator) problems.push(`no visible focus indicator: ${stop.name}`);
+    if (!stop.restyled && !(stop.ring && ringShows(stop.ring))) {
+      problems.push(`no visible focus indicator: ${stop.name}`);
+    }
   }
 
   // From the last stop, Shift+Tab goes back to the one before it.
@@ -1491,6 +1589,55 @@ for (const [colorScheme, width] of [
     assert.deepEqual(problems, []);
   });
 }
+
+// Each fault goes into a real page that walks clean without it.
+test("the keyboard walk catches the faults it's there for", { timeout: 60_000 }, async (t) => {
+  const page = await auditPage(t, "light", 1280);
+  await turnstilePage(t, "withhold", page);
+  const key = await linkTabKey(page);
+  assert.ok(key, `${engineName}: neither Tab nor Alt+Tab moves focus to a link`);
+  const path = "/no-such-page";
+  const problems = async (fault) => (await walkPage(page, path, key, fault)).problems;
+  assert.deepEqual(await problems(), []);
+
+  // A script steps over a select on the way down.
+  const skipped = await problems(() =>
+    page.evaluate(() => {
+      const link = document.querySelector("main a[href]");
+      const select = document.createElement("select");
+      select.tabIndex = 0;
+      select.append(new Option("Unreachable"));
+      link.after(select);
+      link.addEventListener("keydown", (event) => {
+        if (event.key !== "Tab" || event.shiftKey) return;
+        event.preventDefault();
+        const after = [...document.querySelectorAll("a[href], button, input, select")];
+        after[after.indexOf(select) + 1].focus();
+      });
+    }),
+  );
+  assert.deepEqual(skipped, [`${path}: never reached: select "Unreachable"`]);
+
+  const faint = await problems(() =>
+    page.addStyleTag({ content: ":focus-visible { outline-color: var(--paper) !important; }" }),
+  );
+  assert.ok(faint.length > 0, "a ring the colour of the paper went unnoticed");
+  for (const line of faint) assert.match(line, /: no visible focus indicator: /);
+
+  const wrapped = await problems(() =>
+    page.evaluate(() => {
+      const controls = [...document.querySelectorAll("a[href], button, input")];
+      const last = controls.at(-1);
+      last.addEventListener("keydown", (event) => {
+        if (event.key !== "Tab" || event.shiftKey) return;
+        event.preventDefault();
+        controls[0].focus();
+      });
+    }),
+  );
+  assert.equal(wrapped.length, 1, wrapped.join("\n"));
+  assert.match(wrapped[0], /: a script sent focus from .+ back to a "Skip to content/);
+});
 
 test("a retired project says it's no longer updated and doesn't ask for support", {
   timeout: 20_000,
