@@ -60,4 +60,12 @@ export const SPECIMEN_EXAMPLES: Partial<Record<string, SpecimenExample>> = {
     sourceUrl:
       "https://github.com/CodesWhat/dilated/blob/57de10a7c81df9935d17c9b1d56d91d9edeab06f/README.md#L59-L61",
   },
+  claudeline: {
+    install:
+      "curl -fsSL https://raw.githubusercontent.com/CodesWhat/claudeline/main/install.sh | bash",
+    excerpt:
+      "💭 ███░░░░░░░  ·  claudeline/main  ·  Claude Opus 5.5  ·  🧠high\n    120K/400K  ·  ♨️→  ·  💥▃  ·  ⏱️ 45m",
+    sourceUrl:
+      "https://github.com/CodesWhat/claudeline/blob/608b8e662189326e10effe3ad216e95ab1ea2354/README.md#L30-L53",
+  },
 };

@@ -14,4 +14,5 @@ export const PROJECT_SLUGS = [
   "systema-machinae",
   "dilated",
   "conga-crawler",
+  "claudeline",
 ] as const;

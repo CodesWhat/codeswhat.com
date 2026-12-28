@@ -164,6 +164,19 @@ const FIELD: Record<string, Field> = {
     runsOn: "iOS 15 or later",
     alt: "Pixel art of a silver-helmeted knight beside a yellow-eyed skeleton wearing a red scarf",
   },
+  claudeline: {
+    summary: "See your context, branch and weekly usage while Claude Code works.",
+    latin: "Linea bina",
+    habitat: "The bottom two lines of Claude Code",
+    diet: "Context counts, Git status, rate limits",
+    temperament: "Notices when you're going too fast. Has an arrow for it.",
+    marks: "Purple, two white X's for eyes, and a small screen where the mouth should be.",
+    handling:
+      "Compares your weekly usage with an even pace through the 7-day window, and an arrow shows which way it's heading. The installer checks SHA-256 hashes before it installs anything.",
+    runsOn: "macOS or Linux, with Bash 3.2 or later, jq and Git",
+    alt: "Pixel art of a purple tile with two white X eyes above a dark screen showing a segmented bar, four rising steps and an arrow",
+    repo: `${GITHUB_URL}/claudeline`,
+  },
 };
 
 export const SPECIMENS: Specimen[] = PROJECTS.map((p, i) => {
