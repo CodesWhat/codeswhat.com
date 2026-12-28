@@ -2,8 +2,7 @@
 // Everything else stays as the README wrote it.
 
 export type ExcerptPart =
-  | { type: "text" | "bold"; text: string }
-  | { type: "link"; text: string; href: string };
+  { type: "text" | "bold"; text: string } | { type: "link"; text: string; href: string };
 
 // Links are https only, so an excerpt can't put any other kind of address on the page.
 const MARKUP = /\*\*([^*]+)\*\*|\[([^[\]]+)\]\((https:\/\/[^\s()]+)\)/g;
