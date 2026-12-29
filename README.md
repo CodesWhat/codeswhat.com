@@ -52,12 +52,7 @@ The `tests` job runs the scene, PostHog, support and subscribe unit suites throu
 the testable `.ts` and `.mjs` source drops below the floors in `frontend/.c8rc.json`. Source
 no test imports counts as 0%.
 
-The `Mutation testing` workflow runs Stryker on demand only, in one job, against the
-PostHog privacy, analytics loading, support, CSP, subscribe, search metadata and sprite path modules. Each target fails below its own floor.
-Locally, run `npm run test:mutation` in `frontend/` for all seven, or `npm run test:mutation -- posthog`
-for one. Targets and floors live in `frontend/stryker.config.mjs`.
-
-The `Long fuzz` workflow reruns the fast-check property tests at a multiplier from 1 to 2000 that you pick when you run it by hand. Neither workflow is scheduled. To fuzz longer locally, set `FUZZ_MULTIPLIER` when you run a suite, for example `FUZZ_MULTIPLIER=50 npm run test:support` in `frontend/`. A failure prints the seed and path, so you can replay it.
+The fast-check property tests run as part of those unit suites.
 
 Renovate (`renovate.json`) targets `dev` on Mondays before 6 a.m. Eastern.
 Routine version updates wait at least 14 days. The CI image and

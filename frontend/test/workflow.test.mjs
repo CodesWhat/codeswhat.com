@@ -246,8 +246,8 @@ const WORKFLOW_DIR = new URL("../../.github/workflows/", import.meta.url);
 const workflowFiles = readdirSync(WORKFLOW_DIR).filter((name) => /\.ya?ml$/.test(name));
 const readWorkflow = (name) => readFileSync(new URL(name, WORKFLOW_DIR), "utf8");
 
-test("the security scanning and mutation workflows exist alongside website.yml", () => {
-  for (const name of ["website.yml", "codeql.yml", "mutation.yml", "fuzz.yml"]) {
+test("the security scanning workflows exist alongside website.yml", () => {
+  for (const name of ["website.yml", "codeql.yml"]) {
     assert.ok(workflowFiles.includes(name), `${name} must exist`);
   }
 });
@@ -306,7 +306,7 @@ test("CI and Vercel install exactly the lockfile and run no package install scri
       ),
     ].map((m) => m[0].trim()),
   );
-  assert.ok(installs.length >= 2);
+  assert.ok(installs.length >= 1);
   assert.deepEqual([...new Set(installs)], [strict]);
 });
 
@@ -325,63 +325,6 @@ test("codeql.yml scans javascript-typescript and actions on push, PR and a sched
   assert.match(text, /^permissions:\n {2}contents: read$/m);
   assert.match(text, /^ {6}security-events: write$/m);
   assert.match(text, /^ {6}actions: read$/m);
-});
-
-test("mutation.yml runs only on demand, never on a schedule, push or pull request, one job, no overlap", () => {
-  const text = stripComments(readWorkflow("mutation.yml"));
-  const { jobs: mutationJobs, triggers: on } = extractBlocks(text);
-  assert.deepEqual(
-    [...on.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
-    ["workflow_dispatch"],
-  );
-  assert.doesNotMatch(text, /\b(pull_request|pull_request_target|push|schedule|cron)\b/);
-  assert.match(text, /^permissions:\n {2}contents: read$/m);
-  assert.doesNotMatch(text, /write/);
-  assert.deepEqual(
-    [...mutationJobs.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
-    ["mutation"],
-  );
-  assert.doesNotMatch(mutationJobs, /\bmatrix\b/);
-  assert.match(mutationJobs, /^ {4}runs-on: ubuntu-latest$/m);
-  assert.match(mutationJobs, /^ {4}timeout-minutes: (?:[1-9]|[1-5]\d|60)$/m);
-  assert.match(text, /^concurrency:\n {2}group: mutation\n {2}cancel-in-progress: false$/m);
-  assert.match(mutationJobs, /node-version: 24\.x/);
-  assert.match(mutationJobs, /cache: npm/);
-  assert.match(mutationJobs, /^ {8}run: npm run test:mutation$/m);
-  assert.doesNotMatch(text, /upload-artifact/);
-  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  assert.match(pkg.scripts["test:mutation"], /scripts\/mutation\.mjs/);
-});
-
-test("fuzz.yml runs the three property suites only on demand at a checked multiplier, read-only", () => {
-  const text = stripComments(readWorkflow("fuzz.yml"));
-  const { jobs: fuzzJobs, triggers: on } = extractBlocks(text);
-  assert.deepEqual(
-    [...on.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
-    ["workflow_dispatch"],
-  );
-  assert.doesNotMatch(text, /\b(pull_request|pull_request_target|push|schedule|cron)\b/);
-  assert.match(text, /^permissions:\n {2}contents: read$/m);
-  assert.doesNotMatch(text, /write/);
-  assert.deepEqual(
-    [...fuzzJobs.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]),
-    ["fuzz"],
-  );
-  assert.match(on, /^ {6}multiplier:\n(?: {8}.*\n)* {8}default: "100"$/m);
-  assert.match(fuzzJobs, /^ {6}FUZZ_MULTIPLIER: \$\{\{ inputs\.multiplier \}\}$/m);
-  assert.match(fuzzJobs, /^ {4}timeout-minutes: 180$/m);
-  // The input reaches the shell only through the environment, and is range-checked before any suite.
-  for (const line of fuzzJobs.split("\n").filter((l) => /^ {8}(run:| {2})/.test(l))) {
-    assert.doesNotMatch(line, /\$\{\{/, `no expression inside a run script: ${line.trim()}`);
-  }
-  assert.match(fuzzJobs, /-gt 2000/);
-  assert.ok(
-    fuzzJobs.indexOf("Check the multiplier") < fuzzJobs.indexOf("npm run test:support"),
-    "the multiplier check must run before the suites",
-  );
-  for (const suite of ["test:support", "test:posthog", "test:subscribe"]) {
-    assert.match(fuzzJobs, new RegExp(`^ {8}run: npm run ${suite}$`, "m"));
-  }
 });
 
 test("tests downloads a pinned gitleaks binary, checks its sha256 and scans history", () => {

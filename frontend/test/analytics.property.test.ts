@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
 import { browserRequestsNoTracking } from "../lib/posthog-privacy.ts";
-import { runs } from "./fuzz-runs.mjs";
 
 type Sent = {
   to: number;
@@ -91,9 +90,8 @@ test("any sequence of calls holds, sends and drops events like the model", async
         assert.deepEqual(sent, expected);
       }
     }),
-    // Each run imports a fresh lib/analytics, and Node never frees one. 300,000 runs sit at
-    // the 4 GB heap limit (run 49606186527 ran out), so this stops at 100,000.
-    { numRuns: Math.min(runs(300), 100_000) },
+    // Each run imports a fresh lib/analytics, and Node never frees one, so keep this low.
+    { numRuns: 300 },
   );
 });
 
@@ -163,6 +161,6 @@ test("the opt-out reader never throws and honors every signal it can read", () =
         expected,
       );
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });

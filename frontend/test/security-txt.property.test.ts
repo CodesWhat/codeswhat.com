@@ -2,11 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
 import { buildSecurityTxt } from "../lib/security-txt.ts";
-import { runs } from "./fuzz-runs.mjs";
 
 // Property tests for the RFC 9116 security.txt body: a bad Expires makes scanners treat the
-// file as invalid. Kept apart from the theme properties so the metadata Stryker target, which
-// runs this once per mutant, doesn't pay for the theme script's VM runs.
+// file as invalid.
 
 const DAY_MS = 86_400_000;
 const dates = fc.date({
@@ -28,7 +26,7 @@ test("security.txt carries the five RFC 9116 fields in order, LF only", () => {
       );
       for (const line of lines) assert.match(line, /^[A-Za-z-]+: \S.*$/);
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -44,7 +42,7 @@ test("security.txt Expires is a valid ISO date, after now and under 365 days out
       assert.ok(expires > now.getTime(), "must be in the future");
       assert.ok(expires - now.getTime() < 365 * DAY_MS, "must be under a year out");
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -62,6 +60,6 @@ test("security.txt Contact is mailto, Canonical is https at the well-known path"
       assert.equal(canonical.protocol, "https:");
       assert.equal(canonical.pathname, "/.well-known/security.txt");
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });

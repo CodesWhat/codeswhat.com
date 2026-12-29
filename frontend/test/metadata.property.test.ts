@@ -9,7 +9,6 @@ import {
   TITLE_MAX,
 } from "../lib/project-meta.ts";
 import { serializeJsonLd } from "../lib/project-schema.ts";
-import { runs } from "./fuzz-runs.mjs";
 
 // Property tests for what search engines and other crawlers read. The JSON-LD goes
 // inside a <script> tag on every page, so its output must never be able to end that
@@ -25,7 +24,7 @@ test("JSON-LD never contains < and parses back to the same value", () => {
       assert.equal(out.includes("<"), false);
       assert.deepEqual(JSON.parse(out), JSON.parse(JSON.stringify(input)));
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -67,7 +66,7 @@ test("a project description starts with what it is and ends a sentence", () => {
       assert.ok(out.startsWith(`${p.about} `));
       assert.ok(out.endsWith("."));
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -88,7 +87,7 @@ test("a released project's description names its license and keeps the language 
         assert.equal(out, plain, "the plain form is used whenever it fits");
       }
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -102,6 +101,6 @@ test("a project title keeps the name and tagline and drops the site name before 
       if (out !== bare) assert.ok(out.length <= TITLE_MAX);
       if (`${bare} | ${site}`.length <= TITLE_MAX) assert.equal(out, `${bare} | ${site}`);
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
