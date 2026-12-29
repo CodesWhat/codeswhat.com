@@ -4,7 +4,6 @@ import { test } from "node:test";
 import fc from "fast-check";
 import { spritePath, spriteWidths } from "../components/catalogue/sprite-paths.ts";
 import { PROJECT_SLUGS } from "../lib/project-slugs.ts";
-import { runs } from "./fuzz-runs.mjs";
 
 test("each sprite URL tracks the exact WebP bytes", () => {
   fc.assert(
@@ -12,7 +11,7 @@ test("each sprite URL tracks the exact WebP bytes", () => {
       const version = createHash("sha256").update(bytes).digest("hex").substring(0, 12);
       assert.equal(spritePath(slug, bytes), `/sprites/${slug}.webp?v=${version}`);
     }),
-    { numRuns: runs(100) },
+    { numRuns: 100 },
   );
 });
 
@@ -27,7 +26,7 @@ test("each sized copy has its own URL, versioned by its own bytes", () => {
         assert.equal(spritePath(slug, bytes, width), `/sprites/${slug}-${width}.webp?v=${version}`);
       },
     ),
-    { numRuns: runs(100) },
+    { numRuns: 100 },
   );
 });
 

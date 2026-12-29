@@ -3,7 +3,6 @@ import { test } from "node:test";
 import vm from "node:vm";
 import fc from "fast-check";
 import { THEME_INIT_SCRIPT } from "../lib/theme-init-script.ts";
-import { runs } from "./fuzz-runs.mjs";
 
 // Property tests for the inline pre-paint theme script. The browser trusts it blindly, and it
 // reads localStorage and matchMedia, both of which can throw or return anything.
@@ -76,7 +75,7 @@ test("theme script never throws and always sets a matching light or dark", () =>
       );
       assert.equal(el.style.colorScheme, el.dataset.theme);
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -85,7 +84,7 @@ test("theme script: exact saved light/dark always wins over matchMedia", () => {
     fc.property(fc.constantFrom("light", "dark"), media, (value, m) => {
       assert.equal(runScript({ kind: "value", value }, m).dataset.theme, value);
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -100,7 +99,7 @@ test("theme script: any other saved value follows matchMedia", () => {
         matches ? "dark" : "light",
       );
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -112,7 +111,7 @@ test("theme script: throwing storage behaves like no saved value", () => {
       assert.equal(thrown.dataset.theme, none.dataset.theme);
       assert.equal(thrown.dataset.theme, expectedTheme({ kind: "value", value: null }, m));
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -122,6 +121,6 @@ test("theme script: throwing or missing matchMedia gives light unless saved is e
     fc.property(saved, broken, (s, m) => {
       assert.equal(runScript(s, m).dataset.theme, expectedTheme(s, m));
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });

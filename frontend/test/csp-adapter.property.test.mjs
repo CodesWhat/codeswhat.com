@@ -3,7 +3,6 @@ import { test } from "node:test";
 import vm from "node:vm";
 import fc from "fast-check";
 import { mergeFlightScripts } from "../csp-adapter.mjs";
-import { runs } from "./fuzz-runs.mjs";
 
 // Property tests for the Flight-script merge. The merge rewrites prerendered HTML on
 // disk, so the page must behave exactly as before: same __next_f contents, every
@@ -84,7 +83,7 @@ test("merging is idempotent", () => {
       const once = mergeFlightScripts(html);
       assert.equal(mergeFlightScripts(once), once);
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -93,7 +92,7 @@ test("the merged page builds the same __next_f array", () => {
     fc.property(document, (html) => {
       assert.equal(runBareScripts(mergeFlightScripts(html)), runBareScripts(html));
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -108,7 +107,7 @@ test("nothing outside the merged scripts changes", () => {
           .filter((part, index, all) => part !== "FLIGHT" || all[index - 1] !== "FLIGHT");
       assert.deepEqual(collapse(merged), collapse(html));
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });
 
@@ -122,6 +121,6 @@ test("no two adjacent Flight push scripts remain", () => {
       assert.ok(!flights.some((is, index) => is && flights[index + 1]));
       assert.ok(merged.length <= html.length);
     }),
-    { numRuns: runs(1000) },
+    { numRuns: 1000 },
   );
 });

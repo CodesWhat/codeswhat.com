@@ -12,7 +12,6 @@
   "exclude": [
     "**/*.d.ts",
     "app/fonts.ts",
-    ".stryker-tmp/**",
     "components/catalogue/sprites.ts",
     "components/studio/collisionContext.ts",
     "components/studio/balloons/types.ts"

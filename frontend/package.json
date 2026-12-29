@@ -24,7 +24,6 @@
     "test:scene": "node --experimental-strip-types --test test/scene.test.mjs test/mylar-pixels.test.ts",
     "test:posthog": "node --experimental-strip-types --test test/posthog.test.ts test/analytics.test.ts test/analytics.property.test.ts test/posthog-source.test.mjs test/posthog-instrumentation.test.mjs test/posthog-privacy.property.test.ts",
     "test:coverage": "c8 sh -c 'npm run test:scene && npm run test:posthog && npm run test:support && npm run test:subscribe'",
-    "test:mutation": "node scripts/mutation.mjs",
     "test:posthog:browser": "node --test test/posthog-browser.test.mjs",
     "test:browser": "node --test test/site-browser.test.mjs",
     "test:browser:all": "BROWSER_ENGINE=chromium npm run test:browser && BROWSER_ENGINE=firefox npm run test:browser && BROWSER_ENGINE=webkit npm run test:browser",
@@ -51,7 +50,6 @@
     "@babel/parser": "8.1.7",
     "@biomejs/biome": "2.6.11",
     "@jridgewell/trace-mapping": "0.3.31",
-    "@stryker-mutator/core": "10.1.1",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
@@ -68,9 +66,6 @@
     "test-exclude": {
       "glob": "15.0.5",
       "minimatch": "11.0.13"
-    },
-    "typed-rest-client": {
-      "qs": "6.17.2"
     },
     "minimatch": "11.0.13"
   }
